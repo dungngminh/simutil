@@ -19,6 +19,7 @@ import 'package:simutil_app/src/ui/shared/device_actions.dart';
 import 'package:simutil_app/src/ui/shared/device_recording.dart';
 import 'package:simutil_app/src/ui/shared/native_menu.dart';
 import 'package:simutil_app/src/devices/device_appearance.dart';
+import 'package:simutil_app/src/windows/device_windows.dart';
 import 'package:simutil_core/simutil_core.dart';
 import 'package:tray_manager/tray_manager.dart' as native;
 
@@ -238,7 +239,7 @@ Future<void> showCameraMenu(BuildContext context, Device device) async {
 Future<void> showDeviceContextMenu(BuildContext context, Device device) async {
   final emulator = device.os == DeviceOs.android && !device.type.isPhysical;
   // In parallel, each within the menu budget (none when known already).
-  final (webcams, simCamera, dark) = await (
+  final (webcams, simCamera, dark, _) = await (
     emulator
         ? _quickWebcams()
         : Future.value(const <({String id, String name})>[]),
@@ -247,6 +248,15 @@ Future<void> showDeviceContextMenu(BuildContext context, Device device) async {
         : Future<_SimCameraState?>.value(),
     // Null when the device cannot tell (or switch): no menu entry then.
     _quickDark(device),
+    // A device window never loads the lists (its main window watches the
+    // devices): load them once so slim state and busy flags are right. A
+    // failed load still opens the menu, with what is known.
+    getIt<DeviceWindows>().inWindow
+        ? context
+              .read<DevicesCubit>()
+              .refresh(silent: true)
+              .catchError((Object _) {})
+        : Future<void>.value(),
   ).wait;
   if (!context.mounted) return;
   final settingsCubit = context.read<DeviceSettingsCubit>();
@@ -316,6 +326,7 @@ List<native.MenuItem> _deviceItems(BuildContext context, Device device) {
   final streams = context.read<StreamsCubit>();
   final slimMode = context.read<SlimModeCubit>();
   final slim = devices.stateValue.slimmed.contains(device.id);
+  final inWindow = getIt<DeviceWindows>().inWindow;
   return [
     menuItem(
       device.os == DeviceOs.ios ? 'Copy UDID' : 'Copy serial',
@@ -324,12 +335,23 @@ List<native.MenuItem> _deviceItems(BuildContext context, Device device) {
     if (device.os == DeviceOs.ios && !device.type.isPhysical)
       menuItem(
         slim ? 'Restore services (reboots)' : 'Slim (reboots)',
-        () => slimMode.setSlim(device, on: !slim),
+        () => inWindow
+            ? DeviceWindows.sendAction(
+                device,
+                slim ? DeviceWindowAction.unslim : DeviceWindowAction.slim,
+              )
+            : slimMode.setSlim(device, on: !slim),
       ),
     if (device.os == DeviceOs.android &&
         device.type.isPhysical &&
         device.id.contains(':'))
       menuItem('Disconnect (Wi-Fi)', () async {
+        if (inWindow) {
+          return DeviceWindows.sendAction(
+            device,
+            DeviceWindowAction.disconnect,
+          );
+        }
         await streams.closeStream(device.id);
         await getIt<AndroidDeviceService>().disconnectDevice(device.id);
         await devices.refresh(silent: true);

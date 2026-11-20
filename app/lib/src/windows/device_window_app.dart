@@ -50,7 +50,9 @@ Future<void> runDeviceWindow(WindowController window, Device device) async {
 
   // Quitting asked while the window was still starting: open nothing.
   if (stopped != null) return;
-  getIt<DeviceWindows>().backToMain = () => close(back: true);
+  getIt<DeviceWindows>()
+    ..inWindow = true
+    ..backToMain = () => close(back: true);
   final streams = getIt<StreamsCubit>();
   unawaited(streams.open(device)); // adds the tile synchronously
   streams.state.subscribe((state) {
