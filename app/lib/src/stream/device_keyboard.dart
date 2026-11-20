@@ -28,9 +28,9 @@ final _keys = <LogicalKeyboardKey, (int, String, String)>{
 
 /// Forwards a host key press to [session]: special keys as key codes,
 /// anything printable as text, and the select all / copy / paste shortcuts
-/// (Cmd+A / C / V, Ctrl on Windows and Linux) as the device's own. Returns
-/// false for keys left to the app (other shortcuts, key-ups, modifiers
-/// alone).
+/// (Cmd+A / C / V, Ctrl on Windows and Linux) as the device's own. Option
+/// and AltGr characters are typed. Returns false for keys left to the app
+/// (other shortcuts, key-ups, modifiers alone).
 bool sendKeyToDevice(DeviceSession session, KeyEvent event) {
   if (event is KeyUpEvent) return false;
   final keyboard = HardwareKeyboard.instance;
@@ -46,12 +46,14 @@ bool sendKeyToDevice(DeviceSession session, KeyEvent event) {
     );
     return true;
   }
-  if (keyboard.isMetaPressed ||
-      keyboard.isControlPressed ||
-      keyboard.isAltPressed) {
+  // Option (macOS) and AltGr (Windows reports Ctrl+Alt) type characters
+  // such as @ [ ] { } | ~ on many layouts: send what they type, but leave
+  // special keys with a modifier to the app.
+  final alt = keyboard.isAltPressed;
+  if (keyboard.isMetaPressed || (keyboard.isControlPressed && !alt)) {
     return false;
   }
-  final special = _keys[event.logicalKey];
+  final special = alt ? null : _keys[event.logicalKey];
   final text = special == null ? _printable(event.character) : null;
   if (special == null && text == null) return false;
   switch (session) {
