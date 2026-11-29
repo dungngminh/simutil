@@ -7,19 +7,18 @@ cask "simutil-desktop" do
   desc "Stream and control Android emulators and iOS simulators side by side"
   homepage "https://github.com/dungngminh/simutil"
 
-  depends_on macos: ">= :monterey"
   # adb for Android devices, ffmpeg for recordings; scrcpy-server ships in
   # the app.
   depends_on cask: "android-platform-tools"
   depends_on formula: "ffmpeg"
+  depends_on macos: :monterey
 
   app "SimUtil.app"
 
   # Unsigned builds carry no notarization ticket; without this Gatekeeper
   # reports the app as damaged. Drop once releases are notarized.
-  postflight do
-    system_command "/usr/bin/xattr",
-                   args: ["-dr", "com.apple.quarantine", "#{appdir}/SimUtil.app"]
+  postflight_steps do
+    run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/SimUtil.app"]
   end
 
   zap trash: [
