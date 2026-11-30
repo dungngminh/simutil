@@ -282,19 +282,32 @@ class _EmulatorGrpcSession implements EmulatorGrpcSession {
     _recordingPath = path;
   }
 
+  /// The stop in progress: a second [stopRecording] (closing the stream
+  /// while the record button's stop runs) joins it instead of stopping
+  /// and converting the same file again.
+  Future<String?>? _stoppingRecording;
+
+  /// Throws a [StateError] when the emulator does not confirm the stop: it
+  /// may still be recording, so the recording stays active (and the
+  /// `.webm` untouched) for the caller to retry.
   @override
-  Future<String?> stopRecording() async {
+  Future<String?> stopRecording() => _stoppingRecording ??= _stopRecording()
+      .whenComplete(() => _stoppingRecording = null);
+
+  Future<String?> _stopRecording() async {
     final path = _recordingPath;
-    _recordingPath = null;
     if (path == null) return null;
-    // Until the emulator confirms the stop it may still be writing the
-    // file: then report nothing saved and leave the `.webm` as it is.
+    final String? failure;
     try {
       final stopped = await _emu(['screenrecord', 'stop']);
-      if (!stopped.success || stopped.stdout.contains('KO')) return null;
-    } catch (_) {
-      return null;
+      failure = !stopped.success || stopped.stdout.contains('KO')
+          ? (stopped.stdout + stopped.stderr).trim()
+          : null;
+    } catch (e) {
+      throw StateError('Recording did not stop: $e');
     }
+    if (failure != null) throw StateError('Recording did not stop: $failure');
+    _recordingPath = null;
     final converted = await runFfmpeg(_exec, [
       '-y',
       '-loglevel',
@@ -325,10 +338,16 @@ class _EmulatorGrpcSession implements EmulatorGrpcSession {
   @override
   Future<void> stop() async {
     if (_stopped) return;
-    await stopRecording();
+    try {
+      await stopRecording();
+    } on StateError {
+      // The session goes away anyway; the emulator keeps the `.webm`.
+    }
     _stopped = true;
     unawaited(_input?.close());
-    await _channel.shutdown();
+    // Not shutdown(): it waits for running calls, and a frame stream whose
+    // listener is not cancelled (the app quitting) never ends.
+    await _channel.terminate();
     await _statusController.close();
   }
 }
