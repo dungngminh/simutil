@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Starting or shutting down a device shows a spinner until it has really
+  started or stopped. An Android emulator used to show Start again while
+  it was still booting, or Shut down for several seconds after stopping,
+  and sometimes kept the wrong state for up to a minute.
+
 ## [0.6.1] - 2026-11-21
 
 ### Fixed
