@@ -11,6 +11,7 @@ import 'package:simutil_app/src/stream/ios/ios_sim_session.dart';
 import 'package:simutil_app/src/stream/streams_cubit.dart';
 import 'package:simutil_app/src/stream/touch_marks.dart';
 import 'package:simutil_core/simutil_core.dart';
+import 'package:simutil_harmony/simutil_harmony.dart';
 
 /// `device` argument shared by tools that act on one device.
 const deviceArg = {
@@ -33,6 +34,7 @@ class ToolContext {
     required this.slim,
     required this.adbPath,
     required this.automation,
+    this.harmony,
     this.marks,
     this.runs,
   });
@@ -44,6 +46,9 @@ class ToolContext {
   final SlimModeCubit slim;
   final String Function() adbPath;
   final DeviceAutomation automation;
+
+  /// HarmonyOS discovery, screenshots and input; null in tests.
+  final HarmonyDeviceService? harmony;
 
   /// Where agent touches are shown on stream tiles; null in tests.
   final TouchMarks? marks;

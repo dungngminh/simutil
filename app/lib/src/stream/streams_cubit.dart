@@ -52,7 +52,8 @@ class StreamsCubit extends CubitSignal<StreamsState> {
   /// Whether [device] can be streamed on this host.
   static bool canStream(Device device) =>
       device.state == DeviceState.booted &&
-      (device.os == DeviceOs.android || Platform.isMacOS);
+      (device.os == DeviceOs.android ||
+          (device.os == DeviceOs.ios && Platform.isMacOS));
 
   /// Session starts waiting to run; they run one at a time (adb
   /// push/forward, simulator capture) in FIFO order.
@@ -136,6 +137,8 @@ class StreamsCubit extends CubitSignal<StreamsState> {
 
   /// Opens [device] once it is booted (after a headless start).
   void openWhenBooted(Device device) {
+    // HarmonyOS has no stream yet; do not leave a tile waiting forever.
+    if (device.os == DeviceOs.harmony) return;
     if (_pendingByName.add(device.name)) _setEntries(stateValue.entries);
   }
 
@@ -322,6 +325,14 @@ DeviceSessionFactory defaultSessionFactory({
           return IosDeviceSession(device.id, name: device.name, exec: exec);
         }
         return IosSimSession(device.id, exec: exec);
+      case DeviceOs.harmony:
+        // TODO(harmony): add a DeviceSession over the DevEco screen-mirroring
+        // gRPC/H.264 link (phase 2). Discovery, screenshots and input work
+        // without it, so streaming is deliberately unavailable for now.
+        throw UnsupportedError(
+          'HarmonyOS streaming is not implemented yet; use '
+          'harmony_screenshot for a still frame',
+        );
     }
   };
 }

@@ -365,7 +365,8 @@ List<TileAction> _tileActions(
       ),
     ),
     if (!device.type.isPhysical &&
-        (device.os == DeviceOs.android || Platform.isMacOS))
+        (device.os == DeviceOs.android ||
+            (device.os == DeviceOs.ios && Platform.isMacOS)))
       TileAction(
         icon: LucideIcons.webcam,
         label: device.os == DeviceOs.android

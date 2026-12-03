@@ -8,6 +8,8 @@ final class DevicesState extends Equatable {
     this.androidDevices = const [],
     this.iosSimulators = const [],
     this.iosDevices = const [],
+    this.harmonySimulators = const [],
+    this.harmonyDevices = const [],
     this.loading = false,
     this.slimmed = const {},
     this.busy = const {},
@@ -17,6 +19,8 @@ final class DevicesState extends Equatable {
   final List<Device> androidDevices;
   final List<Device> iosSimulators;
   final List<Device> iosDevices;
+  final List<Device> harmonySimulators;
+  final List<Device> harmonyDevices;
 
   /// True while a refresh is running.
   final bool loading;
@@ -33,6 +37,8 @@ final class DevicesState extends Equatable {
     ...androidEmulators,
     ...iosDevices,
     ...iosSimulators,
+    ...harmonyDevices,
+    ...harmonySimulators,
   ];
 
   DevicesState copyWith({
@@ -40,6 +46,8 @@ final class DevicesState extends Equatable {
     List<Device>? androidDevices,
     List<Device>? iosSimulators,
     List<Device>? iosDevices,
+    List<Device>? harmonySimulators,
+    List<Device>? harmonyDevices,
     bool? loading,
     Set<String>? slimmed,
     Set<String>? busy,
@@ -48,6 +56,8 @@ final class DevicesState extends Equatable {
     androidDevices: androidDevices ?? this.androidDevices,
     iosSimulators: iosSimulators ?? this.iosSimulators,
     iosDevices: iosDevices ?? this.iosDevices,
+    harmonySimulators: harmonySimulators ?? this.harmonySimulators,
+    harmonyDevices: harmonyDevices ?? this.harmonyDevices,
     loading: loading ?? this.loading,
     slimmed: slimmed ?? this.slimmed,
     busy: busy ?? this.busy,
@@ -59,6 +69,8 @@ final class DevicesState extends Equatable {
     _keys(androidDevices),
     _keys(iosSimulators),
     _keys(iosDevices),
+    _keys(harmonySimulators),
+    _keys(harmonyDevices),
     loading,
     slimmed,
     busy,

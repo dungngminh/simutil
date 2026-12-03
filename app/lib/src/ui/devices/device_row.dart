@@ -22,6 +22,7 @@ class DeviceRow extends StatelessWidget {
     DeviceActionKind.start => LucideIcons.play,
     DeviceActionKind.stop => LucideIcons.power,
     DeviceActionKind.stream => LucideIcons.monitorPlay,
+    DeviceActionKind.screenshot => LucideIcons.camera,
   };
 
   @override
@@ -108,7 +109,11 @@ class DeviceGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = SimuTokens.of(context);
-    final tint = device.os == DeviceOs.android ? t.android : t.apple;
+    final tint = switch (device.os) {
+      DeviceOs.android => t.android,
+      DeviceOs.ios => t.apple,
+      DeviceOs.harmony => t.harmony,
+    };
     return SizedBox.square(
       dimension: 32,
       child: Stack(

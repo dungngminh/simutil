@@ -2,6 +2,7 @@
 List<CliCommandSpec> simutilCliCatalog({required String version}) => [
   _androidCommand(),
   _iosCommand(),
+  _harmonyCommand(),
   CliCommandSpec(
     name: 'list',
     aliases: ['ls'],
@@ -273,6 +274,177 @@ CliCommandSpec _iosCommand() {
   );
 }
 
+CliCommandSpec _harmonyCommand() {
+  const listFlags = [
+    CliFlagSpec(
+      short: 'r',
+      long: 'running',
+      description: 'Show only running devices',
+    ),
+    CliFlagSpec(
+      short: 'v',
+      long: 'verbose',
+      description: 'Show full table instead of names only',
+    ),
+    cliJsonFlag,
+  ];
+
+  return CliCommandSpec(
+    name: 'harmony',
+    summary: 'HarmonyOS emulators and devices (hdc + DevEco CLI)',
+    usage: 'simutil harmony <list|screenshot|install|logs|emulator> …',
+    subcommands: [
+      CliCommandSpec(
+        name: 'list',
+        summary: 'List HarmonyOS devices and emulators',
+        usage: 'simutil harmony list [options]',
+        flags: listFlags,
+        examples: [
+          'simutil harmony list',
+          'simutil harmony list -r',
+          'simutil harmony list --json',
+        ],
+      ),
+      CliCommandSpec(
+        name: 'screenshot',
+        aliases: ['shot'],
+        summary: 'Capture a HarmonyOS device screenshot',
+        usage: 'simutil harmony screenshot <device-id> [options]',
+        arguments: ['device-id'],
+        flags: [
+          CliFlagSpec(
+            short: 'o',
+            long: 'output',
+            kind: CliArgKind.option,
+            valueName: 'path',
+            description: 'File to write',
+          ),
+        ],
+        examples: [
+          'simutil harmony screenshot 192.168.31.9:40817',
+          'simutil harmony shot "Mate 90 Pro" -o shot.png',
+        ],
+      ),
+      CliCommandSpec(
+        name: 'install',
+        summary: 'Install a .hap on a HarmonyOS device',
+        usage: 'simutil harmony install <device-id> <path>',
+        arguments: ['device-id', 'path'],
+        examples: ['simutil harmony install 192.168.31.9:40817 app.hap'],
+      ),
+      CliCommandSpec(
+        name: 'logs',
+        aliases: ['hilog'],
+        summary: 'Print recent HarmonyOS hilog lines',
+        usage: 'simutil harmony logs <device-id> [options]',
+        arguments: ['device-id'],
+        flags: [
+          CliFlagSpec(
+            short: 'n',
+            long: 'lines',
+            kind: CliArgKind.option,
+            valueName: 'count',
+            description: 'How many buffered lines to print',
+            defaultValue: '200',
+          ),
+        ],
+        examples: ['simutil harmony logs 192.168.31.9:40817 -n 50'],
+      ),
+      CliCommandSpec(
+        name: 'emulator',
+        summary: 'DevEco emulator instances',
+        usage: 'simutil harmony emulator <list|create|start|stop|delete> …',
+        subcommands: [
+          CliCommandSpec(
+            name: 'list',
+            summary: 'List emulator instances',
+            usage: 'simutil harmony emulator list [options]',
+            flags: listFlags,
+            examples: [
+              'simutil harmony emulator list',
+              'simutil harmony emulator list --json',
+            ],
+          ),
+          CliCommandSpec(
+            name: 'create',
+            summary: 'Create an emulator instance',
+            usage: 'simutil harmony emulator create <name> [options]',
+            arguments: ['name'],
+            flags: [
+              CliFlagSpec(
+                long: 'device-type',
+                kind: CliArgKind.option,
+                valueName: 'type',
+                description: 'Phone, Foldable, Tablet, 2in1, Wearable, TV…',
+                defaultValue: 'Phone',
+              ),
+              CliFlagSpec(
+                long: 'os-version',
+                kind: CliArgKind.option,
+                valueName: 'version',
+                description: 'Image version, e.g. "HarmonyOS 7.0.0(26.0.1)"',
+              ),
+              CliFlagSpec(
+                long: 'instance-path',
+                kind: CliArgKind.option,
+                valueName: 'path',
+                description: 'Instance directory',
+              ),
+              CliFlagSpec(
+                long: 'image-root',
+                kind: CliArgKind.option,
+                valueName: 'path',
+                description: 'System image directory',
+              ),
+              CliFlagSpec(
+                long: 'screen-profile',
+                kind: CliArgKind.option,
+                valueName: 'model',
+                description: 'Screen profile model',
+              ),
+            ],
+            examples: [
+              'simutil harmony emulator create My_Phone '
+                  '--os-version "HarmonyOS 7.0.0(26.0.1)"',
+            ],
+          ),
+          CliCommandSpec(
+            name: 'start',
+            aliases: ['launch'],
+            summary: 'Start an emulator instance',
+            usage: 'simutil harmony emulator start <name> [options]',
+            arguments: ['name'],
+            flags: [
+              CliFlagSpec(
+                long: 'headless',
+                description: 'Start without the emulator window',
+              ),
+            ],
+            examples: ['simutil harmony emulator start "Mate 90 Pro"'],
+          ),
+          CliCommandSpec(
+            name: 'stop',
+            aliases: ['shutdown'],
+            summary: 'Stop an emulator instance',
+            usage: 'simutil harmony emulator stop <name>',
+            arguments: ['name'],
+            examples: ['simutil harmony emulator stop "Mate 90 Pro"'],
+          ),
+          CliCommandSpec(
+            name: 'delete',
+            summary: 'Delete a shut-down emulator instance',
+            usage: 'simutil harmony emulator delete <name> [options]',
+            arguments: ['name'],
+            flags: [_yesFlag],
+            examples: ['simutil harmony emulator delete "Mate 90 Pro" -y'],
+          ),
+        ],
+      ),
+    ],
+    examples: ['simutil harmony list', 'simutil harmony emulator list -v'],
+  );
+}
+
 CliCommandSpec _pluginCommand() => CliCommandSpec(
   name: 'plugin',
   summary: 'YAML plugins from ~/.simutil/settings.yaml',
@@ -444,6 +616,7 @@ const cliPlatformFlags = <CliFlagSpec>[
     long: 'ios',
     description: 'Limit to Apple (simulator + hardware) devices',
   ),
+  CliFlagSpec(long: 'harmony', description: 'Limit to HarmonyOS devices'),
 ];
 
 /// Shared machine-readable output flag.

@@ -64,6 +64,8 @@ class _DeviceSidebarState extends State<DeviceSidebar> {
                     ('Android emulators', state.androidEmulators),
                     ('iOS devices', state.iosDevices),
                     ('iOS simulators', state.iosSimulators),
+                    ('HarmonyOS devices', state.harmonyDevices),
+                    ('HarmonyOS emulators', state.harmonySimulators),
                   ])
                     _Section(title, _filter(devices), state),
                 ],

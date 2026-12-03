@@ -51,6 +51,24 @@ class Device {
     );
   }
 
+  /// HarmonyOS emulator or hardware device (`os` is [DeviceOs.harmony]).
+  factory Device.harmony({
+    required String id,
+    required String name,
+    String? platform,
+    required DeviceState state,
+    required DeviceType type,
+  }) {
+    return Device(
+      id: id,
+      name: name,
+      platform: platform ?? 'HarmonyOS',
+      os: DeviceOs.harmony,
+      state: state,
+      type: type,
+    );
+  }
+
   /// Restores a [Device] from [toJson] output.
   factory Device.fromJson(Map<String, dynamic> json) {
     return Device(
@@ -69,7 +87,7 @@ class Device {
   /// Human-readable name.
   final String name;
 
-  /// OS family used for filtering (Android vs Apple).
+  /// OS family used for filtering (Android, Apple or HarmonyOS).
   final DeviceOs os;
 
   /// Display string such as `Android` or `iOS 17.2`.

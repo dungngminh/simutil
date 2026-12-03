@@ -127,6 +127,8 @@ Map<String, List<Device>> groupDevices(List<Device> devices) {
   final androidPhysical = <Device>[];
   final appleSimulators = <Device>[];
   final applePhysical = <Device>[];
+  final harmonyEmulators = <Device>[];
+  final harmonyPhysical = <Device>[];
 
   for (final device in devices) {
     switch ((device.os, device.type)) {
@@ -138,6 +140,10 @@ Map<String, List<Device>> groupDevices(List<Device> devices) {
         appleSimulators.add(device);
       case (DeviceOs.ios, DeviceType.physical):
         applePhysical.add(device);
+      case (DeviceOs.harmony, DeviceType.simulator):
+        harmonyEmulators.add(device);
+      case (DeviceOs.harmony, DeviceType.physical):
+        harmonyPhysical.add(device);
     }
   }
 
@@ -146,5 +152,7 @@ Map<String, List<Device>> groupDevices(List<Device> devices) {
     if (androidPhysical.isNotEmpty) 'Android devices': androidPhysical,
     if (appleSimulators.isNotEmpty) 'Apple simulators': appleSimulators,
     if (applePhysical.isNotEmpty) 'Apple devices': applePhysical,
+    if (harmonyEmulators.isNotEmpty) 'HarmonyOS emulators': harmonyEmulators,
+    if (harmonyPhysical.isNotEmpty) 'HarmonyOS devices': harmonyPhysical,
   };
 }

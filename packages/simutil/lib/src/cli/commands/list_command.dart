@@ -59,8 +59,12 @@ class ListCommand extends SimutilCommand {
   Future<int> run() async {
     final androidOnly = argResults!['android'] == true;
     final iosOnly = argResults!['ios'] == true;
-    if (androidOnly && iosOnly) {
-      throw UsageException('Use only one of -a/--android or -i/--ios.', usage);
+    final harmonyOnly = argResults!['harmony'] == true;
+    if ([androidOnly, iosOnly, harmonyOnly].where((v) => v).length > 1) {
+      throw UsageException(
+        'Use only one of -a/--android, -i/--ios or --harmony.',
+        usage,
+      );
     }
 
     final includeEmulator = argResults!['emulator'] as bool;
@@ -73,8 +77,9 @@ class ListCommand extends SimutilCommand {
     }
 
     final devices = await _services.listDevices(
-      android: !iosOnly,
-      ios: !androidOnly,
+      android: !iosOnly && !harmonyOnly,
+      ios: !androidOnly && !harmonyOnly,
+      harmony: !androidOnly && !iosOnly,
       emulator: includeEmulator,
       physical: includePhysical,
       runningOnly: argResults!['running'] == true,

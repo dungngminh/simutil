@@ -9,6 +9,7 @@ workspace:
   - packages/simutil_core
   - packages/simutil_adb
   - packages/simutil_apple
+  - packages/simutil_harmony
   - packages/simutil_plugins
   - packages/simutil_shared
   - packages/simutil

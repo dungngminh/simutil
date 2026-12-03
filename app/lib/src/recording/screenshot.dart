@@ -3,14 +3,23 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:simutil_app/src/di.dart';
 import 'package:simutil_app/src/stream/ios/ios_device_session.dart';
 import 'package:simutil_core/simutil_core.dart';
+import 'package:simutil_harmony/simutil_harmony.dart';
 
 /// PNG of [device]'s screen at full resolution; a USB iOS device must be
 /// streaming.
 ///
 /// Screenshots need binary stdout, which CommandExec does not keep.
-Future<List<int>> deviceScreenshot(Device device, String adbPath) async {
+Future<List<int>> deviceScreenshot(
+  Device device,
+  String adbPath, {
+  HarmonyDeviceService? harmony,
+}) async {
+  if (device.os == DeviceOs.harmony) {
+    return (harmony ?? getIt<HarmonyDeviceService>()).screenshot(device.id);
+  }
   if (device.os == DeviceOs.android) {
     final result = await Process.run(adbPath, [
       '-s',

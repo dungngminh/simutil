@@ -19,6 +19,7 @@ import 'package:simutil_app/src/windows/device_windows.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:simutil_apple/simutil_apple.dart';
 import 'package:simutil_core/simutil_core.dart';
+import 'package:simutil_harmony/simutil_harmony.dart';
 
 /// App-wide service locator.
 final getIt = GetIt.instance;
@@ -55,12 +56,14 @@ Future<void> configureDependencies({bool deviceWindow = false}) async {
       ),
     )
     ..registerSingleton<IOSDeviceService>(IOSDeviceService(exec))
+    ..registerSingleton<HarmonyDeviceService>(HarmonyDeviceService(exec))
     ..registerSingleton<IosAutomation>(IosAutomation(exec))
     ..registerSingleton<XcodeCacheService>(XcodeCacheService(exec))
     ..registerLazySingleton<DevicesCubit>(
       () => DevicesCubit(
         android: getIt<AndroidDeviceService>(),
         ios: getIt<IOSDeviceService>(),
+        harmony: getIt<HarmonyDeviceService>(),
         slim: _SimulatorSlimControl(SimulatorSlimmer(getIt<CommandExec>())),
         // Late lookup: SlimModeCubit itself depends on DevicesCubit.
         slimOnLaunch: () => getIt<SlimModeCubit>().stateValue.enabled,

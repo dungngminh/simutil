@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:simutil_adb/simutil_adb.dart';
+import 'package:simutil_harmony/simutil_harmony.dart';
 import 'package:simutil_core/simutil_core.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -82,7 +83,9 @@ Future<void> main(List<String> args) async {
         exec: getIt<CommandExec>(),
         adbPath: () => getIt<AndroidDeviceService>().adbPath,
         session: streams.sessionFor,
+        harmony: getIt<HarmonyDeviceService>(),
       ),
+      harmony: getIt<HarmonyDeviceService>(),
       marks: getIt<TouchMarks>(),
       runs: getIt<ScenarioRunsCubit>(),
     ),

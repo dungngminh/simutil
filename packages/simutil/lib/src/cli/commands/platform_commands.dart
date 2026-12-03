@@ -62,6 +62,7 @@ class AndroidEmulatorListCommand extends DeviceListCommand {
       deviceServices.listDevices(
         android: true,
         ios: false,
+        harmony: false,
         emulator: true,
         physical: false,
         runningOnly: args['running'] == true,
@@ -105,6 +106,7 @@ class AndroidDeviceListCommand extends DeviceListCommand {
       deviceServices.listDevices(
         android: true,
         ios: false,
+        harmony: false,
         emulator: false,
         physical: true,
         runningOnly: args['running'] == true,
@@ -168,6 +170,7 @@ class IosSimulatorListCommand extends DeviceListCommand {
       deviceServices.listDevices(
         android: false,
         ios: true,
+        harmony: false,
         emulator: true,
         physical: false,
         runningOnly: args['running'] == true,
@@ -204,6 +207,7 @@ class IosDeviceListCommand extends DeviceListCommand {
       deviceServices.listDevices(
         android: false,
         ios: true,
+        harmony: false,
         emulator: false,
         physical: true,
         runningOnly: args['running'] == true,

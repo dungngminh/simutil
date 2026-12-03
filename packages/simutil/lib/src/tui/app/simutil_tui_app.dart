@@ -623,13 +623,16 @@ class _SimutilTuiAppState extends State<SimutilTuiApp> {
     try {
       if (device.type.isPhysical) return;
       setState(() => _statusMessage = 'Launching ${device.name}…');
-      if (device.os == DeviceOs.android) {
-        await _di.adbService.launchDevice(
-          deviceId: device.id,
-          additionalArgs: AndroidQuickLaunchOption.normal.args,
-        );
-      } else {
-        await _di.simctlService.launchDevice(deviceId: device.id);
+      switch (device.os) {
+        case DeviceOs.android:
+          await _di.adbService.launchDevice(
+            deviceId: device.id,
+            additionalArgs: AndroidQuickLaunchOption.normal.args,
+          );
+        case DeviceOs.ios:
+          await _di.simctlService.launchDevice(deviceId: device.id);
+        case DeviceOs.harmony:
+          await _di.harmonyService.launchDevice(deviceId: device.id);
       }
       setState(() => _statusMessage = '${device.name} launched!');
       Future.delayed(
@@ -643,22 +646,26 @@ class _SimutilTuiAppState extends State<SimutilTuiApp> {
 
   Future<void> _onDeviceShowOptions(Device device) async {
     try {
-      if (device.os == DeviceOs.android) {
-        final option = await showLaunchDialog(context: context, device: device);
-        if (option != null) {
-          setState(() => _statusMessage = 'Launching ${device.name}…');
-          await _di.adbService.launchDevice(
-            deviceId: device.id,
-            additionalArgs: option.args,
+      switch (device.os) {
+        case DeviceOs.android:
+          final option = await showLaunchDialog(
+            context: context,
+            device: device,
           );
-          setState(() => _statusMessage = '${device.name} launched!');
-          Future.delayed(
-            kReloadAfterActionInterval,
-            () => _refreshDevices(silent: true),
-          );
-        }
-      } else {
-        await _onDeviceDefaultLaunch(device);
+          if (option != null) {
+            setState(() => _statusMessage = 'Launching ${device.name}…');
+            await _di.adbService.launchDevice(
+              deviceId: device.id,
+              additionalArgs: option.args,
+            );
+            setState(() => _statusMessage = '${device.name} launched!');
+            Future.delayed(
+              kReloadAfterActionInterval,
+              () => _refreshDevices(silent: true),
+            );
+          }
+        case DeviceOs.ios || DeviceOs.harmony:
+          await _onDeviceDefaultLaunch(device);
       }
     } catch (e) {
       setState(() => _statusMessage = 'Failed to launch ${device.name}: $e');
@@ -669,10 +676,13 @@ class _SimutilTuiAppState extends State<SimutilTuiApp> {
     try {
       if (device.type.isPhysical || !device.isRunning) return;
       setState(() => _statusMessage = 'Shutting down ${device.name}…');
-      if (device.os == DeviceOs.android) {
-        await _di.adbService.shutdownSimulator(deviceId: device.id);
-      } else {
-        await _di.simctlService.shutdownSimulator(deviceId: device.id);
+      switch (device.os) {
+        case DeviceOs.android:
+          await _di.adbService.shutdownSimulator(deviceId: device.id);
+        case DeviceOs.ios:
+          await _di.simctlService.shutdownSimulator(deviceId: device.id);
+        case DeviceOs.harmony:
+          await _di.harmonyService.shutdownSimulator(deviceId: device.id);
       }
       setState(() => _statusMessage = '${device.name} shut down!');
       Future.delayed(
@@ -739,9 +749,11 @@ class _SimutilTuiAppState extends State<SimutilTuiApp> {
     }
 
     setState(() => _statusMessage = '$progress ${device.name}…');
-    final service = device.os == DeviceOs.android
-        ? _di.adbService
-        : _di.simctlService;
+    final service = switch (device.os) {
+      DeviceOs.android => _di.adbService,
+      DeviceOs.ios => _di.simctlService,
+      DeviceOs.harmony => _di.harmonyService,
+    };
     final ok = await action(service);
     if (!mounted) return;
     setState(

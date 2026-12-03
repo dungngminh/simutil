@@ -2,6 +2,7 @@ import 'package:simutil_adb/simutil_adb.dart';
 import 'package:simutil_app/src/stream/ios/ios_sim_session.dart';
 import 'package:simutil_apple/simutil_apple.dart';
 import 'package:simutil_core/simutil_core.dart';
+import 'package:simutil_harmony/simutil_harmony.dart';
 
 /// [DeviceAutomation] for every platform the app streams: Android through
 /// adb, iOS installs and launches through xcrun, and iOS simulator typing and
@@ -11,15 +12,20 @@ class AppAutomation implements DeviceAutomation {
   AppAutomation({
     required this.android,
     required this.ios,
+    required this.harmony,
     required this.iosSession,
   });
 
   final DeviceAutomation android;
   final DeviceAutomation ios;
+  final DeviceAutomation harmony;
   final IosSimSession? Function(String deviceId) iosSession;
 
-  DeviceAutomation _of(Device device) =>
-      device.os == DeviceOs.android ? android : ios;
+  DeviceAutomation _of(Device device) => switch (device.os) {
+    DeviceOs.android => android,
+    DeviceOs.ios => ios,
+    DeviceOs.harmony => harmony,
+  };
 
   @override
   Future<void> install(Device device, String path) =>
@@ -83,9 +89,11 @@ AppAutomation appAutomation({
   required CommandExec exec,
   required String Function() adbPath,
   required DeviceSession? Function(String deviceId) session,
+  HarmonyDeviceService? harmony,
 }) => AppAutomation(
   android: AndroidAutomation(exec, adbPath: adbPath),
   ios: IosAutomation(exec),
+  harmony: HarmonyAutomation(harmony ?? HarmonyDeviceService(exec)),
   iosSession: (id) => switch (session(id)) {
     final IosSimSession s => s,
     _ => null,

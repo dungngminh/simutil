@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+- `DeviceOs.harmony` and `Device.harmony(...)` for HarmonyOS emulators and
+  hardware. Package switches over `DeviceOs` must handle the new value.
+
 ## 1.4.0
 
 - `DeviceLaunchException`: the common type for a simulator or emulator

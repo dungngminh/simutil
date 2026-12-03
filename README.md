@@ -27,8 +27,13 @@ SimUtil puts those chores in one place, without opening an IDE:
   them, run scenarios across them, and let AI agents drive them over MCP.
 - **`simutil` CLI** — list, launch and shut down devices, connect over Wi-Fi,
   read Logcat and run your own tools from scripts or the terminal.
-- **Dart packages** — the same device services (`adb`, `simctl`, `devicectl`)
-  as libraries for your own tooling.
+- **HarmonyOS (first phase)** — list HarmonyOS phones and DevEco emulators,
+  install `.hap` packages, read `hilog`, take screenshots and drive taps /
+  swipes / keys through `hdc`, and create, start, stop or delete emulators
+  with the DevEco Emulator CLI. Live streaming for HarmonyOS is not part of
+  this phase yet: the desktop app shows a still screenshot preview.
+- **Dart packages** — the same device services (`adb`, `simctl`, `devicectl`,
+  `hdc`) as libraries for your own tooling.
 
 Runs on macOS, Linux and Windows. iOS features need macOS (Xcode).
 

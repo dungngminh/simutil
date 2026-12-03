@@ -18,8 +18,9 @@ dependencies:
   get_it: ^9.3.0
   simutil_adb: ^1.5.0
   simutil_apple: ^1.5.0
-  simutil_core: ^1.4.0
+  simutil_core: ^1.5.0
   simutil_h264: ^0.2.0
+  simutil_harmony: ^1.0.0
   simutil_shared: ^1.1.0
   window_manager: ^0.5.0
   cupertino_icons: ^2.0.0

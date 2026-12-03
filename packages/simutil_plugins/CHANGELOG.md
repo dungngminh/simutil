@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- Plugin `platforms` accepts `harmony` (`harmonyos` / `ohos` also work), so a
+  plugin can target HarmonyOS devices.
+
 ## 1.0.1
 
 - Without an explicit `availability` check, `PluginRunner.isAvailable`

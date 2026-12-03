@@ -5,12 +5,13 @@ import 'package:args/command_runner.dart';
 import 'package:simutil_adb/simutil_adb.dart';
 import 'package:simutil_apple/simutil_apple.dart';
 import 'package:simutil_core/simutil_core.dart';
+import 'package:simutil_harmony/simutil_harmony.dart';
 
 /// Headless device services for CLI commands.
 class CliDeviceServices {
   /// Creates services keyed by [DeviceOs].
   ///
-  /// Defaults to adb and simctl services backed by a synchronous
+  /// Defaults to adb, simctl and hdc services backed by a synchronous
   /// `CommandExec()`; pass [services] to inject fakes in tests.
   CliDeviceServices({Map<DeviceOs, DeviceService>? services})
     : _services = services ?? _defaultServices(CommandExec());
@@ -20,20 +21,34 @@ class CliDeviceServices {
   static Map<DeviceOs, DeviceService> _defaultServices(CommandExec exec) => {
     DeviceOs.android: AndroidDeviceService(exec),
     DeviceOs.ios: IOSDeviceService(exec),
+    DeviceOs.harmony: HarmonyDeviceService(exec),
   };
+
+  /// The HarmonyOS service backing the `harmony` subcommands.
+  HarmonyDeviceService get harmonyService {
+    final service = _services[DeviceOs.harmony];
+    if (service is HarmonyDeviceService) return service;
+    cliUsage('No HarmonyOS service registered');
+  }
 
   /// Lists devices with optional platform/type/state filters.
   Future<List<Device>> listDevices({
     bool android = true,
     bool ios = true,
+    bool harmony = true,
     bool emulator = true,
     bool physical = true,
     bool runningOnly = false,
   }) async {
     final devices = <Device>[];
     for (final MapEntry(key: os, value: service) in _services.entries) {
-      if (os == DeviceOs.android && !android) continue;
-      if (os == DeviceOs.ios && (!ios || !Platform.isMacOS)) continue;
+      final include = switch (os) {
+        DeviceOs.android => android,
+        // iOS tooling only exists on macOS.
+        DeviceOs.ios => ios && Platform.isMacOS,
+        DeviceOs.harmony => harmony,
+      };
+      if (!include) continue;
       if (emulator) devices.addAll(await service.getSimulators());
       if (physical) devices.addAll(await service.getPhysicalDevices());
     }
@@ -58,7 +73,7 @@ class CliDeviceServices {
     final byId = devices.where((d) => d.id == id).toList();
     final matches = byId.isNotEmpty
         ? byId
-        : devices.where((d) => _isAvd(d, id)).toList();
+        : devices.where((d) => _matchesSimulatorName(d, id)).toList();
     if (matches.isEmpty) {
       if (osHint != null && all.any((d) => d.id == id)) {
         cliUsage('No ${osHint.name} device with id "$id"');
@@ -67,7 +82,10 @@ class CliDeviceServices {
     }
     if (osHint != null) return matches.first;
     if (matches.length > 1) {
-      cliUsage('Ambiguous device id "$id". Use -a/--android or -i/--ios.');
+      cliUsage(
+        'Ambiguous device id "$id". Use -a/--android, -i/--ios or '
+        '--harmony.',
+      );
     }
     return matches.first;
   }
@@ -84,9 +102,12 @@ class CliDeviceServices {
   }) async {
     final android = device.os == DeviceOs.android;
     final extra = <String>[];
-    if (cold) extra.add('-no-snapshot-load');
-    if (noAudio) extra.add('-no-audio');
-    if (android) extra.addAll(cameraArgs);
+    // These are Android emulator flags; other launchers reject them.
+    if (android) {
+      if (cold) extra.add('-no-snapshot-load');
+      if (noAudio) extra.add('-no-audio');
+      extra.addAll(cameraArgs);
+    }
 
     await _serviceFor(device).launchDevice(
       deviceId: device.id,
@@ -95,9 +116,11 @@ class CliDeviceServices {
     );
   }
 
-  static bool _isAvd(Device device, String name) =>
-      device.os == DeviceOs.android &&
+  /// An emulator's name is also a device id before it starts; a running
+  /// Android emulator's serial is different from its AVD name.
+  static bool _matchesSimulatorName(Device device, String name) =>
       device.type == DeviceType.simulator &&
+      device.os != DeviceOs.ios &&
       device.name == name;
 
   /// Shuts down [device] when it is a simulator/emulator.
@@ -120,14 +143,17 @@ class CliDeviceServices {
 /// Throws [UsageException] for invalid CLI input outside a [Command].
 Never cliUsage(String message) => throw UsageException(message, '');
 
-/// Parses `-a`/`-i` flags into an optional [DeviceOs] hint.
+/// Parses `-a`/`-i`/`--harmony` flags into an optional [DeviceOs] hint.
 DeviceOs? osHintFromFlags(ArgResults results) {
   final android = results['android'] == true;
   final ios = results['ios'] == true;
-  if (android && ios) {
-    cliUsage('Use only one of -a/--android or -i/--ios.');
+  final harmony = results['harmony'] == true;
+  final chosen = [android, ios, harmony].where((v) => v).length;
+  if (chosen > 1) {
+    cliUsage('Use only one of -a/--android, -i/--ios or --harmony.');
   }
   if (android) return DeviceOs.android;
   if (ios) return DeviceOs.ios;
+  if (harmony) return DeviceOs.harmony;
   return null;
 }

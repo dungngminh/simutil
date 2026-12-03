@@ -6,10 +6,11 @@ import 'package:simutil_app/src/devices/devices_state.dart';
 import 'package:simutil_app/src/settings/device_settings_cubit.dart';
 import 'package:simutil_app/src/settings/view_settings_cubit.dart';
 import 'package:simutil_app/src/stream/streams_cubit.dart';
+import 'package:simutil_app/src/ui/shared/harmony_preview.dart';
 import 'package:simutil_core/simutil_core.dart';
 
 /// What a device row can do; each design maps it to its own icon.
-enum DeviceActionKind { start, stop, stream }
+enum DeviceActionKind { start, stop, stream, screenshot }
 
 typedef DeviceAction = ({
   DeviceActionKind kind,
@@ -105,6 +106,13 @@ List<DeviceAction> deviceActions(
         kind: DeviceActionKind.stream,
         label: 'Stream',
         onPressed: () => streams.open(device),
+      ),
+    // HarmonyOS has no stream yet; this still frame is the phase-1 preview.
+    if (device.os == DeviceOs.harmony && device.state == DeviceState.booted)
+      (
+        kind: DeviceActionKind.screenshot,
+        label: 'Screenshot preview',
+        onPressed: () => showHarmonyScreenshotPreview(context, device),
       ),
     if (isSim && device.state == DeviceState.booted)
       (

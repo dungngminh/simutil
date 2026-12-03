@@ -20,6 +20,7 @@ class SimuTokens extends ThemeExtension<SimuTokens> {
     required this.warning,
     required this.android,
     required this.apple,
+    required this.harmony,
   });
 
   static const dark = SimuTokens._(
@@ -39,6 +40,7 @@ class SimuTokens extends ThemeExtension<SimuTokens> {
     warning: Color(0xFFFBBF24),
     android: Color(0xFF3DDC84),
     apple: Color(0xFF9CC3FF),
+    harmony: Color(0xFFFF5C8A),
   );
 
   static const light = SimuTokens._(
@@ -58,6 +60,7 @@ class SimuTokens extends ThemeExtension<SimuTokens> {
     warning: Color(0xFFD97706),
     android: Color(0xFF16A34A),
     apple: Color(0xFF2563EB),
+    harmony: Color(0xFFE11D5F),
   );
 
   final Color page;
@@ -76,6 +79,7 @@ class SimuTokens extends ThemeExtension<SimuTokens> {
   final Color warning;
   final Color android;
   final Color apple;
+  final Color harmony;
 
   static const radiusSmall = 6.0;
   static const radius = 8.0;

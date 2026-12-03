@@ -27,9 +27,11 @@ class InstallDropTarget extends StatefulWidget {
 class _InstallDropTargetState extends State<InstallDropTarget> {
   var _over = false;
 
-  List<String> get _extensions => widget.device.os == DeviceOs.android
-      ? const ['.apk']
-      : const ['.app', '.ipa'];
+  List<String> get _extensions => switch (widget.device.os) {
+    DeviceOs.android => const ['.apk'],
+    DeviceOs.harmony => const ['.hap'],
+    DeviceOs.ios => const ['.app', '.ipa'],
+  };
 
   @override
   Widget build(BuildContext context) {

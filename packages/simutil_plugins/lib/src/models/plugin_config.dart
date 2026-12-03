@@ -257,6 +257,7 @@ List<DeviceOs> _parsePlatforms(dynamic value) {
     return switch (name) {
       'android' => DeviceOs.android,
       'ios' => DeviceOs.ios,
+      'harmony' || 'harmonyos' || 'ohos' => DeviceOs.harmony,
       _ => throw FormatException('unknown platform: $element'),
     };
   }).toList();

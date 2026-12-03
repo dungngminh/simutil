@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- HarmonyOS support, first phase: `simutil harmony` lists HarmonyOS phones and DevEco emulators, takes screenshots, installs `.hap` packages, prints `hilog` and creates, starts, stops or deletes emulators.
+- HarmonyOS devices appear in the desktop app with a screenshot preview; live streaming comes in a later phase.
+- The MCP server gains `harmony_list_devices`, `harmony_screenshot` and `harmony_tap` so agents can drive HarmonyOS devices.
+
 ## [1.3.0] - 2026-11-21
 
 ### Added

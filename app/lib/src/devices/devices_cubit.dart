@@ -27,6 +27,7 @@ class DevicesCubit extends CubitSignal<DevicesState> {
   DevicesCubit({
     required DeviceService android,
     required DeviceService ios,
+    DeviceService? harmony,
     SlimControl? slim,
     bool Function()? slimOnLaunch,
     bool? loadIos,
@@ -37,6 +38,7 @@ class DevicesCubit extends CubitSignal<DevicesState> {
        _slimOnLaunch = slimOnLaunch,
        _pollInterval = pollInterval,
        _ios = ios,
+       _harmony = harmony,
        _slim = slim,
        _loadIos = loadIos ?? Platform.isMacOS,
        super(initialState: const DevicesState());
@@ -48,6 +50,7 @@ class DevicesCubit extends CubitSignal<DevicesState> {
 
   final DeviceService _android;
   final DeviceService _ios;
+  final DeviceService? _harmony;
 
   /// Asks for Camera access before an emulator boots with a host webcam.
   final Future<bool> Function() _cameraAccess;
@@ -73,6 +76,7 @@ class DevicesCubit extends CubitSignal<DevicesState> {
     _watcher ??= DeviceChangeWatcher([
       _android,
       if (_loadIos) _ios,
+      ?_harmony,
     ], () => refresh(silent: true))..start();
   }
 
@@ -96,8 +100,19 @@ class DevicesCubit extends CubitSignal<DevicesState> {
         _load(_ios.getSimulators),
         _load(_ios.getPhysicalDevices),
       ],
+      if (_harmony case final harmony?) ...[
+        _load(harmony.getSimulators),
+        _load(harmony.getPhysicalDevices),
+      ],
     ]);
     final iosSimulators = _loadIos ? results[2] : const <Device>[];
+    final harmonyOffset = _loadIos ? 4 : 2;
+    final harmonySimulators = _harmony == null
+        ? const <Device>[]
+        : results[harmonyOffset];
+    final harmonyDevices = _harmony == null
+        ? const <Device>[]
+        : results[harmonyOffset + 1];
     final slimmed = <String>{};
     if (_slim case final slim?) {
       for (final sim in iosSimulators) {
@@ -111,6 +126,8 @@ class DevicesCubit extends CubitSignal<DevicesState> {
         androidDevices: results[1],
         iosSimulators: iosSimulators,
         iosDevices: _loadIos ? results[3] : const [],
+        harmonySimulators: harmonySimulators,
+        harmonyDevices: harmonyDevices,
         slimmed: slimmed,
         busy: stateValue.busy,
       ),
@@ -132,7 +149,7 @@ class DevicesCubit extends CubitSignal<DevicesState> {
     final android = device.os == DeviceOs.android;
     // Slim mode: write the slim config while the simulator is still shut
     // down, so it boots slim without an extra reboot.
-    if (!android &&
+    if (device.os == DeviceOs.ios &&
         (_slimOnLaunch?.call() ?? false) &&
         !stateValue.slimmed.contains(device.id)) {
       try {
@@ -254,8 +271,12 @@ class DevicesCubit extends CubitSignal<DevicesState> {
     deviceId: device.id,
   );
 
-  DeviceService _serviceFor(Device device) =>
-      device.os == DeviceOs.android ? _android : _ios;
+  DeviceService _serviceFor(Device device) => switch (device.os) {
+    DeviceOs.android => _android,
+    DeviceOs.ios => _ios,
+    DeviceOs.harmony =>
+      _harmony ?? (throw StateError('HarmonyOS support is not configured')),
+  };
 
   /// Turns slim mode on or off; reboots the simulator when it is running.
   /// Turns slim on or off for an iOS simulator, rebooting it when booted.

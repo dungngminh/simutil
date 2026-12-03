@@ -1,6 +1,7 @@
 import 'package:simutil_adb/simutil_adb.dart';
 import 'package:simutil_apple/simutil_apple.dart';
 import 'package:simutil_core/simutil_core.dart';
+import 'package:simutil_harmony/simutil_harmony.dart';
 import 'package:simutil_plugins/simutil_plugins.dart';
 import 'package:simutil_shared/simutil_shared.dart';
 
@@ -28,6 +29,11 @@ class ServiceLocator {
 
   /// Apple simulators and hardware via simctl/devicectl.
   late final IOSDeviceService simctlService = IOSDeviceService(commandExec);
+
+  /// HarmonyOS emulators and hardware via hdc and the DevEco Emulator CLI.
+  late final HarmonyDeviceService harmonyService = HarmonyDeviceService(
+    commandExec,
+  );
 
   /// Theme and last-selected-device scalars.
   late final SettingsService settingsService = SettingsService(commandExec);
