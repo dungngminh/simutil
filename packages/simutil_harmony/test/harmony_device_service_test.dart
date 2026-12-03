@@ -266,6 +266,7 @@ void main() {
         '-start',
         'Mate 90 Pro',
         '-noWindow',
+        '-streamOutput',
         '-bootMode',
         'reset',
       ]);

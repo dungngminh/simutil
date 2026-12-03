@@ -102,6 +102,7 @@ Future<void> configureDependencies({bool deviceWindow = false}) async {
           exec: getIt<CommandExec>(),
           adbPath: () => getIt<AndroidDeviceService>().adbPath,
           settings: (device) => getIt<DeviceSettingsCubit>().of(device),
+          harmony: getIt<HarmonyDeviceService>(),
         ),
         onSaved: getIt<SavedRecordings>().add,
         openElsewhere: deviceWindow ? null : getIt<DeviceWindows>().focus,

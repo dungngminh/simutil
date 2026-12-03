@@ -10,3 +10,6 @@ export 'src/harmony_automation.dart';
 export 'src/harmony_device_service.dart';
 export 'src/harmony_output.dart';
 export 'src/models/harmony_emulator_instance.dart';
+export 'src/session/frame_memory.dart';
+export 'src/session/harmony_device_session.dart';
+export 'src/session/harmony_emulator_session.dart';

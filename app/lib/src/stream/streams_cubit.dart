@@ -5,6 +5,7 @@ import 'package:bloc_signals/bloc_signals.dart';
 import 'package:flutter/services.dart';
 import 'package:simutil_adb/simutil_adb.dart';
 import 'package:simutil_core/simutil_core.dart';
+import 'package:simutil_harmony/simutil_harmony.dart';
 
 import 'package:simutil_app/src/recording/recording_lock.dart';
 import 'package:simutil_app/src/settings/device_settings_cubit.dart';
@@ -53,6 +54,7 @@ class StreamsCubit extends CubitSignal<StreamsState> {
   static bool canStream(Device device) =>
       device.state == DeviceState.booted &&
       (device.os == DeviceOs.android ||
+          device.os == DeviceOs.harmony ||
           (device.os == DeviceOs.ios && Platform.isMacOS));
 
   /// Session starts waiting to run; they run one at a time (adb
@@ -137,8 +139,6 @@ class StreamsCubit extends CubitSignal<StreamsState> {
 
   /// Opens [device] once it is booted (after a headless start).
   void openWhenBooted(Device device) {
-    // HarmonyOS has no stream yet; do not leave a tile waiting forever.
-    if (device.os == DeviceOs.harmony) return;
     if (_pendingByName.add(device.name)) _setEntries(stateValue.entries);
   }
 
@@ -287,6 +287,7 @@ DeviceSessionFactory defaultSessionFactory({
   required CommandExec exec,
   required String Function() adbPath,
   required DeviceSettings Function(Device device) settings,
+  required HarmonyDeviceService harmony,
 }) {
   Future<ScrcpyInstall>? scrcpy;
   return (device) async {
@@ -326,13 +327,15 @@ DeviceSessionFactory defaultSessionFactory({
         }
         return IosSimSession(device.id, exec: exec);
       case DeviceOs.harmony:
-        // TODO(harmony): add a DeviceSession over the DevEco screen-mirroring
-        // gRPC/H.264 link (phase 2). Discovery, screenshots and input work
-        // without it, so streaming is deliberately unavailable for now.
-        throw UnsupportedError(
-          'HarmonyOS streaming is not implemented yet; use '
-          'harmony_screenshot for a still frame',
-        );
+        if (device.type.isSimulator) {
+          // The emulator publishes raw frames through a POSIX shared-memory
+          // segment, which only the macOS shared-frame texture reads.
+          if (!Platform.isMacOS) {
+            throw 'HarmonyOS emulator streaming needs macOS';
+          }
+          return HarmonyEmulatorSession(deviceId: device.id, service: harmony);
+        }
+        return HarmonyDeviceSession(deviceId: device.id, service: harmony);
     }
   };
 }

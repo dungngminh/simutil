@@ -18,4 +18,10 @@
   taps parsed from `uitest dumpLayout`.
 - `HarmonyAutomation` implements `DeviceAutomation` (install, launch,
   type, elements, tap element).
+- `HarmonyEmulatorSession` and `HarmonyDeviceSession` implement
+  `DeviceSession`, so HarmonyOS devices stream in the desktop app. Emulators
+  publish RGBA frames in a POSIX shared-memory segment (`-streamOutput`,
+  `SharedFrameSegment`, RGB888 written into a `SharedFrameTexture`); phones
+  stream JPEG screenshots polled through `snapshot_display`. `launchDevice`
+  passes `-streamOutput`, and `hdcKeyFor` is part of the service interface.
 - `Emulator -list -details` JSON and `hdc list targets` output parsers.

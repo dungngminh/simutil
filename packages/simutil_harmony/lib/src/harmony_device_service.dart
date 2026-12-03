@@ -68,6 +68,11 @@ abstract interface class HarmonyDeviceService implements DeviceService {
   /// Connected `hdc` targets, including running emulators.
   Future<List<HdcTarget>> listTargets();
 
+  /// Resolves the `hdc` connection key for [deviceId], which may be an
+  /// emulator instance name (returning its connected local target) rather
+  /// than an hdc serial.
+  Future<String> hdcKeyFor(String deviceId);
+
   /// Installs the `.hap` / `.hsp` at [path] on [deviceId].
   Future<void> install({required String deviceId, required String path});
 
@@ -513,6 +518,9 @@ class _HarmonyDeviceService implements HarmonyDeviceService {
         '-start',
         deviceId,
         if (headless) '-noWindow',
+        // Publishes screen frames in the shared-memory segment the stream
+        // session reads; without it the emulator has no video output.
+        '-streamOutput',
         ...additionalArgs,
       ], mode: ProcessStartMode.detachedWithStdio);
     } on ProcessException catch (e) {
@@ -649,6 +657,7 @@ class _HarmonyDeviceService implements HarmonyDeviceService {
 
   /// Resolves the hdc connection key for [deviceId], which may be an
   /// emulator instance name rather than an hdc serial.
+  @override
   Future<String> hdcKeyFor(String deviceId) async {
     final targets = await listTargets();
     if (targets.any((t) => t.id == deviceId)) return deviceId;
