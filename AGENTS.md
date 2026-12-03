@@ -86,6 +86,7 @@ See [docs/ai/architecture.md](docs/ai/architecture.md).
 | --- | --- |
 | `packages/simutil_core` | models, `DeviceService`, `CommandExec`, `IsolateRunner` |
 | `packages/simutil_adb` / `simutil_apple` | device services (adb, simctl/devicectl), `LogcatHelper` |
+| `packages/simutil_harmony` | HarmonyOS device service (hdc) and DevEco emulator lifecycle (`Emulator`), `HarmonyAutomation` |
 | `packages/simutil_plugins` | `PluginCatalog`, `PluginRunner` |
 | `packages/simutil_h264` | Flutter plugin: native H.264 → texture decoder for the desktop app (VideoToolbox / Media Foundation / libavcodec) |
 | `packages/simutil_shared` | UI-agnostic app layer: settings, app state, changelog entries |

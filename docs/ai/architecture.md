@@ -17,6 +17,7 @@ package has its own version.
 | [packages/simutil_core](../../packages/simutil_core/) | `Device`, `DeviceService`, `DeviceSession`, `CommandExec`, `IsolateRunner` (no user data); `testing.dart` fakes |
 | [packages/simutil_adb](../../packages/simutil_adb/) | `AndroidDeviceService`, wireless pairing, mDNS discovery, `LogcatHelper`, `ScrcpySession` (scrcpy streaming as H.264 access units), `EmulatorGrpcSession` (emulator gRPC API: raw frames through a shared file, input) |
 | [packages/simutil_apple](../../packages/simutil_apple/) | `IOSDeviceService` (simctl + devicectl), `XcodeCacheService`, `SimulatorSlimmer`, `SimulatorRecorder` |
+| [packages/simutil_harmony](../../packages/simutil_harmony/) | `HarmonyDeviceService` (hdc + the DevEco Emulator CLI), `HarmonyAutomation`, `uitest dumpLayout` and `Emulator -list` parsers. Streaming is not implemented yet |
 | [packages/simutil_plugins](../../packages/simutil_plugins/) | `PluginCatalog` / `loadPluginCatalog`, `PluginRunner`; `testing.dart` fakes |
 | [packages/simutil_h264](../../packages/simutil_h264/) | Flutter plugin for `app/` only, outside the pub workspace: `H264Decoder` decodes Annex-B H.264 into a texture (VideoToolbox, Media Foundation, libavcodec) |
 | [packages/simutil_shared](../../packages/simutil_shared/) | UI-agnostic app layer for TUI + GUI: `AppSettings`, `SettingsService`, `AppStateService`, `changelogEntries`, refresh intervals |
@@ -70,13 +71,15 @@ flowchart LR
     Locator --> Core["simutil_core"]
     Locator --> Adb["simutil_adb"]
     Locator --> Apple["simutil_apple"]
+    Locator --> Harmony["simutil_harmony"]
     Locator --> Plugins["simutil_plugins"]
     Locator --> Settings["SettingsService"]
     Adb --> Exec["CommandExec.isolate"]
     Apple --> Exec
+    Harmony --> Exec
     Plugins --> Exec
     Exec --> Runner["IsolateRunner"]
-    Runner --> Shell["adb / emulator / xcrun simctl"]
+    Runner --> Shell["adb / emulator / hdc / Emulator / xcrun simctl"]
     Plugins --> SettingsYaml["~/.simutil/settings.yaml"]
     Plugins --> PluginShell["external plugin commands"]
 ```
