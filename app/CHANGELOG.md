@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Clicking stop again while a device recording is still saving no longer
+  starts a new, hidden recording.
+- Closing a device tile (or shutting the device down) while it records
+  saves the video and shows it like any other recording.
+- A double click on the grid recording button starts one recording, not
+  two.
+
 ## [0.6.1] - 2026-11-21
 
 ### Fixed
