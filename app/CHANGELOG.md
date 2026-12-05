@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Tapping an iOS simulator element by label (through MCP or a scenario)
+  presses the element that was found, even when several share the same
+  label, instead of the first of them.
+
 ## [0.6.1] - 2026-11-21
 
 ### Fixed
