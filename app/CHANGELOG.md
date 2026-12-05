@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The MCP server answers a request with a wrongly typed field (for
+  example `arguments` that is not an object) with an error instead of
+  never replying, so the agent no longer hangs.
+
 ## [0.6.1] - 2026-11-21
 
 ### Fixed
