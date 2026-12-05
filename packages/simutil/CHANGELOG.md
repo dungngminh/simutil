@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A `settings.yaml` that starts with `---` no longer gets broken on start, which used to drop the settings and every plugin.
+
 ## [1.3.0] - 2026-11-21
 
 ### Added
