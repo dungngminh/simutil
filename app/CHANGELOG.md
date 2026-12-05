@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: recordings and screenshots of Android devices connected over
+  Wi-Fi are saved again (their name contained a `:`), and "Show in
+  Explorer" selects the file.
+
 ## [0.6.1] - 2026-11-21
 
 ### Fixed
