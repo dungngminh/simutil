@@ -483,9 +483,11 @@ class IOSDeviceService implements DeviceService {
 }
 
 /// Whether `xcrun` failed because the tool is not installed (Command Line
-/// Tools without Xcode): no devices then, not a failed listing.
+/// Tools without Xcode, no developer tools at all, or `xcode-select`
+/// pointing at a removed Xcode): no devices then, not a failed listing.
 bool _toolMissing(CommandResult result) =>
-    result.stderr.contains('unable to find utility');
+    result.stderr.contains('unable to find utility') ||
+    result.stderr.contains('invalid active developer path');
 
 /// A [DeviceListException] for [command] exiting with [result]'s code,
 /// carrying its stderr.

@@ -285,6 +285,19 @@ void main() {
       expect(await IOSDeviceService(exec).getSimulators(), isEmpty);
     });
 
+    test('no developer tools (invalid developer path) lists nothing', () async {
+      if (!Platform.isMacOS) return;
+      final exec = FakeCommandExec(
+        (_, _) => FakeCommandExec.fail(
+          'xcrun: error: invalid active developer path '
+          '(/Library/Developer/CommandLineTools), missing xcrun at: '
+          '/Library/Developer/CommandLineTools/usr/bin/xcrun',
+        ),
+      );
+
+      expect(await IOSDeviceService(exec).getSimulators(), isEmpty);
+    });
+
     test('no xcrun lists nothing', () async {
       if (!Platform.isMacOS) return;
       final exec = FakeCommandExec(
