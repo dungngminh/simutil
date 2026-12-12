@@ -260,7 +260,10 @@ final class SimCapture: NSObject, FlutterTexture {
       unsafeBitCast(desc, to: FramebufferDescriptor.self).registerScreenCallbacks(
         uuid: uuid, callbackQueue: queue,
         frameCallback: { [weak self] in self?.capture() },
-        surfacesChangedCallback: { [weak self] in self?.capture() },
+        surfacesChangedCallback: { [weak self] in
+          self?.surfaces = nil
+          self?.capture()
+        },
         propertiesChangedCallback: { [weak self] in self?.orientationChanged() })
       descriptors.append((desc, uuid))
     }
@@ -286,17 +289,21 @@ final class SimCapture: NSObject, FlutterTexture {
       desc.perform(sel, with: uuid)
     }
     descriptors.removeAll()
+    surfaces = nil
   }
 
   /// The device's own display; Xcode 27 Device Hub may also publish a large
   /// presentation surface, so match the native size before falling back to
   /// the largest live surface.
+  /// The displays' surfaces, read again when the simulator says they
+  /// changed: each read is a synchronous XPC call per display, which cost
+  /// more than the frame copy when done per frame. A new frame shows in the
+  /// surface's seed.
+  private var surfaces: [IOSurface]?
+
   private func currentSurface() -> IOSurface? {
-    let surfSel = NSSelectorFromString("framebufferSurface")
-    let surfaces: [IOSurface] = descriptors.compactMap { desc, _ in
-      guard let obj = desc.perform(surfSel)?.takeUnretainedValue() else { return nil }
-      return unsafeBitCast(obj, to: IOSurface.self)
-    }.filter { IOSurfaceGetWidth($0) > 0 && IOSurfaceGetHeight($0) > 0 }
+    let surfaces = self.surfaces ?? readSurfaces()
+    self.surfaces = surfaces.isEmpty ? nil : surfaces
     if duo != nil { return duoSurface(surfaces) }
     if let expected = expectedSize {
       let w = Int(expected.width.rounded()), h = Int(expected.height.rounded())
@@ -308,6 +315,14 @@ final class SimCapture: NSObject, FlutterTexture {
       }
     }
     return surfaces.max { IOSurfaceGetWidth($0) * IOSurfaceGetHeight($0) < IOSurfaceGetWidth($1) * IOSurfaceGetHeight($1) }
+  }
+
+  private func readSurfaces() -> [IOSurface] {
+    let surfSel = NSSelectorFromString("framebufferSurface")
+    return descriptors.compactMap { desc, _ in
+      guard let obj = desc.perform(surfSel)?.takeUnretainedValue() else { return nil }
+      return unsafeBitCast(obj, to: IOSurface.self)
+    }.filter { IOSurfaceGetWidth($0) > 0 && IOSurfaceGetHeight($0) > 0 }
   }
 
   /// The lit Duo panel; when both look lit (or dark), the one that changed

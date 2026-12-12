@@ -62,8 +62,9 @@ class _IosSimVideoViewState extends State<IosSimVideoView> {
 
   @override
   Widget build(BuildContext context) {
-    // Rebuilds, and so measures again, on a display change.
+    // Rebuilds, and so measures again, when the window or display changes.
     MediaQuery.devicePixelRatioOf(context);
+    MediaQuery.sizeOf(context);
     WidgetsBinding.instance.addPostFrameCallback(_measure);
     return Texture(
       textureId: widget.textureId,
