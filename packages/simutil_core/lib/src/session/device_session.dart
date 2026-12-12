@@ -131,3 +131,21 @@ abstract interface class DeviceSession {
   /// Finishes the recording; returns the written file path.
   Future<String?> stopRecording();
 }
+
+/// A [DeviceSession] that shares text with the device's clipboard.
+abstract interface class ClipboardSession implements DeviceSession {
+  /// Text the device copied. Android reports every copy; iOS only the ones
+  /// made through [copy].
+  Stream<String> get clipboard;
+
+  /// Copies the device's current selection, as its copy shortcut does; the
+  /// text arrives on [clipboard].
+  Future<void> copy();
+
+  /// Selects all text in the focused field, so [copy] takes all of it.
+  Future<void> selectAll();
+
+  /// Puts [text] on the device's clipboard and pastes it into the focused
+  /// field.
+  Future<void> paste(String text);
+}

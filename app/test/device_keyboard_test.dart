@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:simutil_adb/simutil_adb.dart';
 import 'package:simutil_app/src/stream/device_keyboard.dart';
+import 'package:simutil_core/simutil_core.dart';
 
 class _Scrcpy implements ScrcpySession {
   final sent = <Object>[];
@@ -24,6 +25,22 @@ class _Emulator implements EmulatorGrpcSession {
 
   @override
   void pressKey(String key) => sent.add('<$key>');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Clipboard implements ClipboardSession {
+  final calls = <String>[];
+
+  @override
+  Future<void> copy() async => calls.add('copy');
+
+  @override
+  Future<void> selectAll() async => calls.add('select all');
+
+  @override
+  Future<void> paste(String text) async => calls.add('paste $text');
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -73,4 +90,30 @@ void main() {
     sendKeyToDevice(s, _down(LogicalKeyboardKey.arrowUp, character: ''));
     expect(s.sent, ['a', '<Enter>', '<ArrowUp>']);
   });
+
+  testWidgets(
+    'Cmd+A selects all and Cmd+C copies on the device, Cmd+V pastes the host clipboard',
+    (tester) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async =>
+            call.method == 'Clipboard.getData' ? {'text': 'host'} : null,
+      );
+      final s = _Clipboard();
+
+      // No modifier: C is typed, not copied.
+      expect(sendKeyToDevice(s, _down(LogicalKeyboardKey.keyC)), isFalse);
+      await simulateKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      expect(sendKeyToDevice(s, _down(LogicalKeyboardKey.keyA)), isTrue);
+      expect(sendKeyToDevice(s, _down(LogicalKeyboardKey.keyC)), isTrue);
+      expect(sendKeyToDevice(s, _down(LogicalKeyboardKey.keyV)), isTrue);
+      // Other shortcuts stay with the app.
+      expect(sendKeyToDevice(s, _down(LogicalKeyboardKey.keyQ)), isFalse);
+      await simulateKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pump();
+
+      expect(s.calls, ['select all', 'copy', 'paste host']);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 }

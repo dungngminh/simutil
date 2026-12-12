@@ -42,6 +42,9 @@ class StreamsCubit extends CubitSignal<StreamsState> {
   final _sessions = <String, DeviceSession>{};
   final _subscriptions = <String, StreamSubscription<SessionStatus>>{};
 
+  /// Puts what each device copies on the host clipboard.
+  final _clipboards = <String, StreamSubscription<String>>{};
+
   /// Device names to stream as soon as they show up booted. Names, because
   /// an Android emulator's id changes from AVD name to serial on boot.
   final _pendingByName = <String>{};
@@ -132,6 +135,16 @@ class StreamsCubit extends CubitSignal<StreamsState> {
     } catch (e) {
       _update(device.id, (e0) => e0.copyWith(status: SessionFailed('$e')));
     }
+    // After start: the emulator serves its clipboard once it is up. Not
+    // when the stream was closed meanwhile.
+    if (session is ClipboardSession && _sessions[device.id] == session) {
+      _clipboards[device.id] = session.clipboard.listen(
+        (text) => Clipboard.setData(ClipboardData(text: text)),
+        // A device or emulator without clipboard access; streaming goes on.
+        onError: (Object _) {},
+        cancelOnError: true,
+      );
+    }
   }
 
   /// Opens [device] once it is booted (after a headless start).
@@ -208,6 +221,7 @@ class StreamsCubit extends CubitSignal<StreamsState> {
         if (e.device.id != deviceId) e,
     ]);
     await _subscriptions.remove(deviceId)?.cancel();
+    await _clipboards.remove(deviceId)?.cancel();
     await _sessions.remove(deviceId)?.stop();
     _recordingLock.release(deviceId);
   }
@@ -266,7 +280,10 @@ class StreamsCubit extends CubitSignal<StreamsState> {
   @override
   Future<void> close() async {
     _missingCheck?.cancel();
-    for (final subscription in _subscriptions.values) {
+    for (final subscription in [
+      ..._subscriptions.values,
+      ..._clipboards.values,
+    ]) {
       await subscription.cancel();
     }
     for (final session in _sessions.values) {

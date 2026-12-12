@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:grpc/grpc.dart';
+import 'package:protobuf/well_known_types/google/protobuf/empty.pb.dart';
 import 'package:simutil_adb/src/emulator/emulator_endpoint.dart';
 import 'package:simutil_adb/src/emulator/emulator_input.dart';
 import 'package:simutil_adb/src/emulator/generated/emulator_controller.pbgrpc.dart';
@@ -14,8 +15,9 @@ typedef EmulatorFrame = ({int width, int height});
 
 /// Streams and controls an Android emulator over its own gRPC API, the way
 /// Android Studio's embedded emulator does: raw frames through a shared file
-/// (no video codec in the guest) and input through `streamInputEvent`.
-abstract interface class EmulatorGrpcSession implements DeviceSession {
+/// (no video codec in the guest), input through `streamInputEvent` and the
+/// clipboard through `setClipboard` / `streamClipboard`.
+abstract interface class EmulatorGrpcSession implements ClipboardSession {
   /// Creates a session for emulator [serial] served at [endpoint]; call
   /// [start] to connect. [adbPath] and [exec] run `adb emu` for recording.
   factory EmulatorGrpcSession({
@@ -251,6 +253,36 @@ class _EmulatorGrpcSession implements EmulatorGrpcSession {
 
   @override
   void pressKey(String key) => _send(EmulatorInput.key(key));
+
+  /// The stream opens with the clipboard as it is, which is no copy.
+  @override
+  Stream<String> get clipboard =>
+      _client.streamClipboard(Empty()).skip(1).map((clip) => clip.text);
+
+  @override
+  Future<void> copy() => _keyevent(_keyCopy);
+
+  @override
+  Future<void> selectAll() async =>
+      EmulatorInput.withControl('a').forEach(_send);
+
+  @override
+  Future<void> paste(String text) async {
+    await _client.setClipboard(ClipData(text: text));
+    await _keyevent(_keyPaste);
+  }
+
+  /// `AKEYCODE_COPY` / `AKEYCODE_PASTE`: the gRPC keyboard takes W3C key
+  /// values, which have no copy or paste key.
+  static const _keyCopy = 278;
+  static const _keyPaste = 279;
+
+  Future<void> _keyevent(int keycode) => _exec.run(
+    adbPath,
+    arguments: ['-s', serial, 'shell', 'input', 'keyevent', '$keycode'],
+    timeout: const Duration(seconds: 10),
+    priority: CommandPriority.interactive,
+  );
 
   void _send(InputEvent event) {
     final input = _input;
