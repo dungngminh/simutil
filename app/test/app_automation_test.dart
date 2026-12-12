@@ -33,16 +33,21 @@ class _NoAutomation implements DeviceAutomation {
 }
 
 void main() {
-  UiElement button(int handle, double top, {String label = 'Delete'}) =>
-      UiElement(
-        label: label,
-        role: 'button',
-        left: 0.1,
-        top: top,
-        right: 0.9,
-        bottom: top + 0.05,
-        handle: handle,
-      );
+  UiElement button(
+    int handle,
+    double top, {
+    String label = 'Delete',
+    String value = '',
+  }) => UiElement(
+    label: label,
+    value: value,
+    role: 'button',
+    left: 0.1,
+    top: top,
+    right: 0.9,
+    bottom: top + 0.05,
+    handle: handle,
+  );
 
   test('taps the element it was given, not its first namesake', () async {
     final first = button(1, 0.2);
@@ -97,5 +102,29 @@ void main() {
       isTrue,
     );
     expect(session.pressed?.handle, 5);
+  });
+
+  test('look-alikes that swap places keep the chosen one by value', () async {
+    // Two unlabeled fields found by their value trade places in the tree:
+    // its rank now points at the other one, its unique value does not.
+    UiElement field(int handle, double top, String value) =>
+        button(handle, top, label: '', value: value);
+    final found = [field(1, 0.2, '10'), field(2, 0.6, '20')];
+    final session = _FakeSimSession([
+      found,
+      [field(4, 0.2, '20'), field(3, 0.6, '10')],
+    ]);
+    final automation = AppAutomation(
+      android: _NoAutomation(),
+      ios: _NoAutomation(),
+      iosSession: (_) => session,
+    );
+
+    final elements = await automation.elements(testIosSimulator());
+    expect(
+      await automation.tapElement(testIosSimulator(), elements[0]),
+      isTrue,
+    );
+    expect(session.pressed?.handle, 3);
   });
 }
