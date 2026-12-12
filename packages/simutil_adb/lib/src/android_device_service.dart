@@ -132,7 +132,7 @@ class AndroidDeviceService implements DeviceService {
         priority: CommandPriority.background,
         timeout: _deviceListTimeout,
       );
-      if (!result.success) return [];
+      if (!result.success) throw _listFailure('emulator -list-avds', result);
 
       final avdNames = result.stdout
           .split('\n')
@@ -154,9 +154,13 @@ class AndroidDeviceService implements DeviceService {
               : DeviceState.shutdown,
         );
       }).toList();
-    } catch (e, st) {
-      log('AndroidDeviceService._listEmulators error: $e\n$st');
+    } on ProcessException catch (e) {
+      log('AndroidDeviceService._listEmulators: emulator not runnable: $e');
       return [];
+    } on DeviceListException {
+      rethrow;
+    } catch (e) {
+      throw DeviceListException('emulator -list-avds failed: $e');
     }
   }
 
@@ -562,7 +566,7 @@ class AndroidDeviceService implements DeviceService {
         priority: CommandPriority.background,
         timeout: _deviceListTimeout,
       );
-      if (!result.success) return [];
+      if (!result.success) throw _listFailure('adb devices', result);
 
       final stdout = result.stdout;
 
@@ -615,8 +619,13 @@ class AndroidDeviceService implements DeviceService {
           .where((d) => d.id.isNotEmpty)
           .toList();
       return await _withVersions(devices);
-    } catch (e) {
+    } on ProcessException catch (e) {
+      log('AndroidDeviceService.getPhysicalDevices: adb not runnable: $e');
       return [];
+    } on DeviceListException {
+      rethrow;
+    } catch (e) {
+      throw DeviceListException('adb devices failed: $e');
     }
   }
 
@@ -742,4 +751,14 @@ String androidPlatformName(String? target) {
     final v? => 'Android $v',
     _ => 'Android API $api',
   };
+}
+
+/// A [DeviceListException] for [command] exiting with [result]'s code,
+/// carrying its stderr.
+DeviceListException _listFailure(String command, CommandResult result) {
+  final stderr = result.stderr.trim();
+  return DeviceListException(
+    '$command exited with ${result.exitCode}'
+    '${stderr.isEmpty ? '' : ': $stderr'}',
+  );
 }

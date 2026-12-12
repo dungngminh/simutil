@@ -12,6 +12,11 @@
   a character boundary instead of mid UTF-8 sequence.
 - `ScrcpyProtocol.setClipboard` / `copy` and `ScrcpyDeviceParser` for the
   control socket's device messages.
+- `AndroidDeviceService.getSimulators` / `getPhysicalDevices` throw a
+  `DeviceListException` when `emulator -list-avds` or `adb devices` exits
+  non-zero, times out or fails otherwise (e.g. while adb restarts). They
+  used to return an empty list, which read as every device gone. An
+  `emulator` or `adb` that cannot be started still lists nothing.
 
 ## 1.5.0
 

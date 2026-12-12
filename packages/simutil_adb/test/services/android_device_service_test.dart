@@ -177,14 +177,67 @@ void main() {
       expect(tablet.state, DeviceState.shutdown);
     });
 
-    test('returns empty list when emulator command fails', () async {
-      final exec = FakeCommandExec((_, _) => FakeCommandExec.fail());
+    test('throws a DeviceListException when the emulator fails', () async {
+      final exec = FakeCommandExec((_, _) => FakeCommandExec.fail('boom'));
+
+      await expectLater(
+        service(exec).getSimulators(),
+        throwsA(
+          isA<DeviceListException>().having(
+            (e) => e.message,
+            'message',
+            'emulator -list-avds exited with 1: boom',
+          ),
+        ),
+      );
+    });
+
+    test('throws a DeviceListException when listing times out', () async {
+      final exec = FakeCommandExec(
+        (_, _) => throw TimeoutException('slow', const Duration(seconds: 1)),
+      );
+
+      await expectLater(
+        service(exec).getSimulators(),
+        throwsA(isA<DeviceListException>()),
+      );
+    });
+
+    test('returns empty list when the emulator cannot run', () async {
+      final exec = FakeCommandExec(
+        (command, _) => throw ProcessException(command, const []),
+      );
 
       expect(await service(exec).getSimulators(), isEmpty);
     });
   });
 
   group('getPhysicalDevices', () {
+    test('throws a DeviceListException when adb devices fails', () async {
+      final exec = FakeCommandExec(
+        (_, _) => FakeCommandExec.fail('daemon not running'),
+      );
+
+      await expectLater(
+        service(exec).getPhysicalDevices(),
+        throwsA(
+          isA<DeviceListException>().having(
+            (e) => e.message,
+            'message',
+            'adb devices exited with 1: daemon not running',
+          ),
+        ),
+      );
+    });
+
+    test('returns empty list when adb cannot run', () async {
+      final exec = FakeCommandExec(
+        (command, _) => throw ProcessException(command, const []),
+      );
+
+      expect(await service(exec).getPhysicalDevices(), isEmpty);
+    });
+
     test('parses model and skips emulator entries', () async {
       final exec = FakeCommandExec((command, args) {
         if (command == adbPath) {
