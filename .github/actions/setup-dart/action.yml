@@ -14,6 +14,13 @@ inputs:
 runs:
   using: composite
   steps:
+    # flutter-action unpacks the SDK with unzip, which the windows-2025-vs2026
+    # runner image no longer ships.
+    - name: Install unzip (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) { choco install unzip -y --no-progress }
+
     - name: Setup Flutter
       uses: subosito/flutter-action@v2
       with:

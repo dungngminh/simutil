@@ -11,11 +11,14 @@ import 'package:simutil_app/src/devices/slim_mode_cubit.dart';
 import 'package:simutil_app/src/recording/grid_recorder.dart';
 import 'package:simutil_app/src/devices/devices_cubit.dart';
 import 'package:simutil_app/src/settings/device_settings_cubit.dart';
+import 'package:simutil_app/src/settings/view_settings_cubit.dart';
 import 'package:simutil_app/src/stream/ios/sim_camera.dart';
 import 'package:simutil_app/src/stream/streams_cubit.dart';
 import 'package:simutil_app/src/ui/shared/device_actions.dart';
 import 'package:simutil_app/src/ui/shared/device_recording.dart';
+import 'package:simutil_app/src/ui/recording_toast.dart';
 import 'package:simutil_app/src/ui/shared/native_menu.dart';
+import 'package:simutil_app/src/ui/shared/pack_device_frame.dart';
 import 'package:simutil_core/simutil_core.dart';
 import 'package:tray_manager/tray_manager.dart' as native;
 
@@ -345,6 +348,10 @@ List<native.MenuItem> _streamItems(
       settings.showFrame,
       () => set((s) => s.copyWith(showFrame: !s.showFrame)),
     ),
+    if (Platform.isMacOS &&
+        device.os == DeviceOs.ios &&
+        !device.type.isPhysical)
+      ..._framePackItems(context, device, settings, set),
     if (device.os == DeviceOs.android)
       menuSubmenu('scrcpy options', [
         menuSubmenu('Resolution', [
@@ -397,6 +404,62 @@ List<native.MenuItem> _streamItems(
             await streams.open(device);
           }),
       ]),
+  ];
+}
+
+/// Frame colour of a frame-pack frame (Apple Watch) and the
+/// frames folder choice.
+List<native.MenuItem> _framePackItems(
+  BuildContext context,
+  Device device,
+  DeviceSettings settings,
+  void Function(DeviceSettings Function(DeviceSettings)) set,
+) {
+  final view = context.read<ViewSettingsCubit>();
+  final dir = view.stateValue.framesDir;
+  final status = context.read<StreamsCubit>().sessionFor(device.id)?.status;
+  final frame = switch (status) {
+    SessionLive(:final width, :final height) => framePack(
+      dir,
+    )?.match(width: width, height: height, deviceName: device.name),
+    _ => null,
+  };
+  return [
+    if (frame != null && frame.colors.length > 1)
+      menuSubmenu('Frame colour', [
+        for (final (i, color) in frame.colors.indexed)
+          menuCheck(
+            color,
+            settings.frameColor == color ||
+                (i == 0 && !frame.colors.contains(settings.frameColor)),
+            () => set((s) => s.copyWith(frameColor: () => color)),
+          ),
+      ]),
+    menuItem(
+      dir == null
+          ? 'Apple Watch frames folder…'
+          : 'Apple Watch frames: ${dir.split('/').last}…',
+      () async {
+        final picked = await getDirectoryPath(
+          confirmButtonText: 'Use frames',
+          initialDirectory: dir,
+        );
+        if (picked == null) return;
+        if (framePack(picked) == null) {
+          if (!context.mounted) return;
+          showNotice(
+            context,
+            'No frames found',
+            subtitle: 'The folder needs a NewFrames.json',
+            tone: NoticeTone.error,
+          );
+          return;
+        }
+        view.setFramesDir(picked);
+      },
+    ),
+    if (dir != null)
+      menuItem('Stop using frames folder', () => view.setFramesDir(null)),
   ];
 }
 

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- iPhone Duo simulators (macOS): a hinge bar under the stream folds the
+  device (closed, half open, open, or any angle in between), and touches
+  reach both the inner and the outer screen. With the device frame on, the
+  Duo is shown in 3D, folding with the hinge, with its live screen on it;
+  click a screen to touch it. Agents can fold it too (`sim_fold`).
+- Apple Watch frames from a frame pack folder: choose the folder from a
+  watch's menu ("Apple Watch frames folder…"), then pick the frame colour
+  (band, finish) per watch.
+
 ## [0.6.1] - 2026-11-21
 
 ### Fixed

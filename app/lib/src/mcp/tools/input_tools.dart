@@ -6,6 +6,7 @@ import 'package:simutil_app/src/mcp/mcp_server.dart';
 import 'package:simutil_app/src/mcp/tools/tool_context.dart';
 import 'package:simutil_app/src/scenarios/scenario_runs_cubit.dart';
 import 'package:simutil_app/src/scenarios/scenario_yaml.dart';
+import 'package:simutil_app/src/stream/ios/ios_sim_session.dart';
 import 'package:simutil_app/src/stream/ios/sim_camera.dart';
 import 'package:simutil_apple/simutil_apple.dart';
 import 'package:simutil_core/simutil_core.dart';
@@ -192,6 +193,41 @@ List<McpTool> inputTools(ToolContext c) => [
       final b = _button(args);
       (await c.input(c.find(args))).press(b);
       return c.text('Pressed ${b.name}');
+    },
+  ),
+  McpTool(
+    name: 'sim_fold',
+    description:
+        'iPhone Duo simulator: fold the hinge to angle degrees (0 closed, '
+        '180 flat) or a pose: closed, half_open (90) or open. The simulator '
+        'switches to the outer screen below about 85 degrees; tap and '
+        'screenshots then use the screen that is on.',
+    properties: {
+      ...deviceArg,
+      'angle': {'type': 'number', 'minimum': 0, 'maximum': 180},
+      'pose': {
+        'type': 'string',
+        'enum': ['closed', 'half_open', 'open'],
+      },
+    },
+    required: ['device'],
+    handler: (args) async {
+      final angle = switch ((args['angle'], args['pose'])) {
+        (final num a, _) => a.toDouble(),
+        (_, 'closed') => 0.0,
+        (_, 'half_open') => 90.0,
+        (_, 'open') => 180.0,
+        _ => throw ArgumentError('angle or pose required'),
+      };
+      final device = c.find(args);
+      final session = await c.live(device);
+      if (session is! IosSimSession || !session.isDuo) {
+        throw ArgumentError('${device.name} is not an iPhone Duo simulator');
+      }
+      await session.setHinge(angle);
+      // The sweep runs 5 degrees every 15 ms; let it and the screen swap land.
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      return c.text('Hinge moving to ${angle.round()} degrees');
     },
   ),
   McpTool(
