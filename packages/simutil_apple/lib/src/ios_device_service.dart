@@ -487,7 +487,9 @@ class IOSDeviceService implements DeviceService {
 /// pointing at a removed Xcode): no devices then, not a failed listing.
 bool _toolMissing(CommandResult result) =>
     result.stderr.contains('unable to find utility') ||
-    result.stderr.contains('invalid active developer path');
+    // "invalid active developer path" and "active developer path (…) does
+    // not exist".
+    result.stderr.contains('active developer path');
 
 /// A [DeviceListException] for [command] exiting with [result]'s code,
 /// carrying its stderr.

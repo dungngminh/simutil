@@ -298,6 +298,18 @@ void main() {
       expect(await IOSDeviceService(exec).getSimulators(), isEmpty);
     });
 
+    test('a removed Xcode still selected lists nothing', () async {
+      if (!Platform.isMacOS) return;
+      final exec = FakeCommandExec(
+        (_, _) => FakeCommandExec.fail(
+          'xcrun: error: active developer path '
+          '("/Applications/Xcode.app/Contents/Developer") does not exist',
+        ),
+      );
+
+      expect(await IOSDeviceService(exec).getSimulators(), isEmpty);
+    });
+
     test('no xcrun lists nothing', () async {
       if (!Platform.isMacOS) return;
       final exec = FakeCommandExec(
