@@ -68,20 +68,25 @@ class AppAutomation implements DeviceAutomation {
     // Labels repeat (two "Delete" buttons, or none at all on an element
     // found by its value). Look-alikes keep their order in the tree while a
     // sheet moves them together, so follow the element by its rank among
-    // them; only when their number changes, by where it last was. A value
-    // only it has among them beats both (look-alikes that swap places).
+    // them; only when their number changes, by where it last was. When its
+    // value told it apart where it was found, a value only it has now beats
+    // both (look-alikes that swap places); the value it had last time, as
+    // values may change while it settles.
     bool twin(UiElement a, UiElement b) =>
         a.label == b.label && a.id == b.id && a.role == b.role;
     final twins = [...?foundIn?.where((e) => twin(e, element))];
     final rank = twins.indexWhere(
       (e) => e.handle == element.handle && same(e, element),
     );
+    final byValue =
+        element.value.isNotEmpty &&
+        twins.where((e) => e.value == element.value).length == 1;
     double distance(UiElement a, UiElement b) =>
         (a.centerX - b.centerX).abs() + (a.centerY - b.centerY).abs();
     UiElement? match(List<UiElement> all, UiElement like) {
       final now = [...all.where((e) => twin(e, like))];
-      if (element.value.isNotEmpty) {
-        final valued = [...now.where((e) => e.value == element.value)];
+      if (byValue && like.value.isNotEmpty) {
+        final valued = [...now.where((e) => e.value == like.value)];
         if (valued.length == 1) return valued.single;
       }
       if (rank >= 0 && now.length == twins.length) return now[rank];

@@ -127,4 +127,49 @@ void main() {
     );
     expect(session.pressed?.handle, 3);
   });
+
+  test('follows the value it has now, not the one it was found with', () async {
+    // A's value changes while it settles; B takes A's old value.
+    UiElement field(int handle, double top, String value) =>
+        button(handle, top, label: '', value: value);
+    final session = _FakeSimSession([
+      [field(1, 0.2, '10'), field(2, 0.6, '20')],
+      [field(3, 0.3, '30'), field(4, 0.6, '20')],
+      [field(5, 0.4, '30'), field(6, 0.6, '10')],
+    ]);
+    final automation = AppAutomation(
+      android: _NoAutomation(),
+      ios: _NoAutomation(),
+      iosSession: (_) => session,
+    );
+
+    final elements = await automation.elements(testIosSimulator());
+    expect(
+      await automation.tapElement(testIosSimulator(), elements[0]),
+      isTrue,
+    );
+    expect(session.pressed?.handle, 5);
+  });
+
+  test('a value shared where it was found does not override rank', () async {
+    // Both start as "10"; A changes to "20", leaving B the only "10".
+    UiElement field(int handle, double top, String value) =>
+        button(handle, top, label: '', value: value);
+    final session = _FakeSimSession([
+      [field(1, 0.2, '10'), field(2, 0.6, '10')],
+      [field(3, 0.2, '20'), field(4, 0.6, '10')],
+    ]);
+    final automation = AppAutomation(
+      android: _NoAutomation(),
+      ios: _NoAutomation(),
+      iosSession: (_) => session,
+    );
+
+    final elements = await automation.elements(testIosSimulator());
+    expect(
+      await automation.tapElement(testIosSimulator(), elements[0]),
+      isTrue,
+    );
+    expect(session.pressed?.handle, 3);
+  });
 }
