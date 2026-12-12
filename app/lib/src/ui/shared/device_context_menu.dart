@@ -126,13 +126,15 @@ List<native.MenuItem> _actionItems(BuildContext context, Device device) {
     if (session != null) ...[
       // One recording at a time: no Record while the grid or another device
       // records.
-      if (session.isRecording ||
+      // The same check the toggle makes, so the label says what a click
+      // does (a recording that ended by itself still shows on the tile).
+      if (streams.isRecording(device.id) ||
           !(context.read<GridRecorderCubit>().isRecording ||
               streams.stateValue.entries.any(
                 (e) => e.recording && e.device.id != device.id,
               )))
         menuItem(
-          session.isRecording ? 'Stop recording' : 'Record',
+          streams.isRecording(device.id) ? 'Stop recording' : 'Record',
           () => toggleDeviceRecording(context, streams, device.id),
         ),
       menuItem('Close stream', () => streams.closeStream(device.id)),

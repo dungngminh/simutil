@@ -208,7 +208,7 @@ class StreamsCubit extends CubitSignal<StreamsState> {
   Future<void> closeStream(String deviceId) async {
     // A start still running would otherwise leave a recording behind.
     await _toggling[deviceId]?.then<void>((_) {}, onError: (Object _) {});
-    if (_isRecording(deviceId)) {
+    if (isRecording(deviceId)) {
       try {
         await toggleRecording(deviceId, '');
       } catch (_) {
@@ -231,7 +231,7 @@ class StreamsCubit extends CubitSignal<StreamsState> {
   final _toggling = <String, Future<String?>>{};
 
   /// Whether [deviceId]'s tile shows a recording, or its session records.
-  bool _isRecording(String deviceId) =>
+  bool isRecording(String deviceId) =>
       stateValue.entries.any(
         (e) => e.device.id == deviceId && e.recordingSince != null,
       ) ||
@@ -253,7 +253,7 @@ class StreamsCubit extends CubitSignal<StreamsState> {
     if (session == null) return null;
     // The tile decides: a session reports not recording as soon as a stop
     // begins, or once its recorder ended by itself.
-    if (_isRecording(deviceId)) {
+    if (isRecording(deviceId)) {
       final path = await session.stopRecording();
       _recordingLock.release(deviceId);
       _update(deviceId, (e) => e.copyWith(recordingSince: () => null));
