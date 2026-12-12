@@ -45,6 +45,22 @@ void main() {
     }
   });
 
+  test('listDevices warns about a failed list on every platform', () async {
+    final warnings = StringBuffer();
+    android.listError = const DeviceListException('adb devices exited with 1');
+    services = CliDeviceServices(
+      services: {DeviceOs.android: android},
+      warnings: warnings,
+    );
+
+    expect(await services.listDevices(), isEmpty);
+    expect(
+      warnings.toString(),
+      'Warning: could not list devices: adb devices exited with 1\n'
+      'Warning: could not list devices: adb devices exited with 1\n',
+    );
+  });
+
   test('launchDevice routes to the device OS service with flags', () async {
     await services.launchDevice(emulator, cold: true, noAudio: true);
     final launch = android.launched.single;
