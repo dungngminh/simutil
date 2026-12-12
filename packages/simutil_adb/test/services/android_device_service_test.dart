@@ -203,6 +203,25 @@ void main() {
       );
     });
 
+    test('throws when only the running-emulator check fails', () async {
+      final exec = FakeCommandExec(
+        (command, args) => command == emulatorPath
+            ? FakeCommandExec.ok('Pixel_7\n')
+            : FakeCommandExec.fail('adb server restarting'),
+      );
+
+      await expectLater(
+        service(exec).getSimulators(),
+        throwsA(
+          isA<DeviceListException>().having(
+            (e) => e.message,
+            'message',
+            'adb devices exited with 1: adb server restarting',
+          ),
+        ),
+      );
+    });
+
     test('returns empty list when the emulator cannot run', () async {
       final exec = FakeCommandExec(
         (command, _) => throw ProcessException(command, const []),
@@ -791,6 +810,9 @@ void main() {
       final exec = FakeCommandExec((command, args) {
         if (command == emulatorPath && args.contains('-list-avds')) {
           return FakeCommandExec.ok('Pixel_7\nNo_Ini\n');
+        }
+        if (args.join(' ') == 'devices') {
+          return FakeCommandExec.ok('List of devices attached\n');
         }
         return null;
       });

@@ -164,6 +164,9 @@ class AndroidDeviceService implements DeviceService {
     }
   }
 
+  /// Running emulators by AVD name. Throws a [DeviceListException] when
+  /// `adb devices` fails: an empty map would list every running emulator
+  /// as shut down.
   Future<Map<String, String>> _getRunningAvdMap() async {
     if (!_hasAdb) return {};
 
@@ -174,7 +177,7 @@ class AndroidDeviceService implements DeviceService {
         priority: CommandPriority.background,
         timeout: _deviceListTimeout,
       );
-      if (!result.success) return {};
+      if (!result.success) throw _listFailure('adb devices', result);
 
       final serials = result.stdout
           .split('\n')
@@ -206,8 +209,13 @@ class AndroidDeviceService implements DeviceService {
         }),
       );
       return map;
-    } catch (_) {
+    } on ProcessException catch (e) {
+      log('AndroidDeviceService._getRunningAvdMap: adb not runnable: $e');
       return {};
+    } on DeviceListException {
+      rethrow;
+    } catch (e) {
+      throw DeviceListException('adb devices failed: $e');
     }
   }
 
