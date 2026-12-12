@@ -244,18 +244,28 @@ class IosSimSession with DeviceClipboard implements DeviceSession {
   Future<void> _typing = Future.value();
 
   /// Presses Cmd+C, then reads the pasteboard once the app had time to
-  /// write it.
-  /// ponytail: fixed wait; iOS has no pasteboard-change hook to wait on.
+  /// write it. Reports only new text: with nothing selected Cmd+C copies
+  /// nothing, and the old pasteboard must not replace the host's.
+  /// ponytail: fixed wait, and copying the text already on the pasteboard
+  /// reports nothing; simctl has no pasteboard change count to go by.
   @override
   Future<void> copy() async {
+    final before = await _pasteboard();
     await _command('c');
     await Future<void>.delayed(const Duration(milliseconds: 300));
+    final after = await _pasteboard();
+    if (after != null && after.isNotEmpty && after != before) {
+      reportCopy(after);
+    }
+  }
+
+  Future<String?> _pasteboard() async {
     final result = await _exec.run(
       'xcrun',
       arguments: ['simctl', 'pbpaste', udid],
       timeout: const Duration(seconds: 10),
     );
-    if (result.success) reportCopy(result.stdout);
+    return result.success ? result.stdout : null;
   }
 
   @override

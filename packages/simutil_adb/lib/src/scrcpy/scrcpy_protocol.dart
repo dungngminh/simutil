@@ -73,10 +73,7 @@ abstract final class ScrcpyProtocol {
   /// Encodes `SET_CLIPBOARD`: sets the device clipboard to [text] (cut at
   /// [maxClipboardLength] bytes) and, with [paste], pastes it.
   static Uint8List setClipboard(String text, {bool paste = false}) {
-    var bytes = utf8.encode(text);
-    if (bytes.length > maxClipboardLength) {
-      bytes = bytes.sublist(0, maxClipboardLength);
-    }
+    final bytes = _utf8Prefix(text, maxClipboardLength);
     final b = ByteData(14)
       ..setUint8(0, _msgSetClipboard)
       ..setUint64(1, 0) // sequence: 0 asks for no ack
@@ -85,6 +82,18 @@ abstract final class ScrcpyProtocol {
     return Uint8List(14 + bytes.length)
       ..setAll(0, b.buffer.asUint8List())
       ..setAll(14, bytes);
+  }
+
+  /// [text] as UTF-8, cut to at most [max] bytes at a character boundary.
+  static List<int> _utf8Prefix(String text, int max) {
+    final bytes = utf8.encode(text);
+    if (bytes.length <= max) return bytes;
+    var end = max;
+    // 10xxxxxx bytes continue a character: back up to its first byte.
+    while (end > 0 && bytes[end] & 0xc0 == 0x80) {
+      end--;
+    }
+    return bytes.sublist(0, end);
   }
 
   /// Encodes `INJECT_KEYCODE` (14 bytes); [action] 0 = down, 1 = up.
@@ -105,10 +114,7 @@ abstract final class ScrcpyProtocol {
   /// Encodes `INJECT_TEXT`: type, u32 length, then UTF-8 [text] (at most
   /// [maxTextLength] bytes; longer text is cut).
   static Uint8List text(String text) {
-    var bytes = utf8.encode(text);
-    if (bytes.length > maxTextLength) {
-      bytes = bytes.sublist(0, maxTextLength);
-    }
+    final bytes = _utf8Prefix(text, maxTextLength);
     final b = ByteData(5)
       ..setUint8(0, _msgInjectText)
       ..setUint32(1, bytes.length);
