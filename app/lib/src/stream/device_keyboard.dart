@@ -48,12 +48,21 @@ bool sendKeyToDevice(DeviceSession session, KeyEvent event) {
   }
   // Option (macOS) and AltGr (Windows reports Ctrl+Alt) type characters
   // such as @ [ ] { } | ~ on many layouts: send what they type, but leave
-  // special keys with a modifier to the app.
+  // special keys with a modifier to the app. A plain Alt on Windows and
+  // Linux is a shortcut (Linux reports AltGr as a key of its own).
   final alt = keyboard.isAltPressed;
-  if (keyboard.isMetaPressed || (keyboard.isControlPressed && !alt)) {
+  final control = keyboard.isControlPressed;
+  final altTypes =
+      alt &&
+      switch (defaultTargetPlatform) {
+        TargetPlatform.macOS => true,
+        TargetPlatform.windows => control,
+        _ => false,
+      };
+  if (keyboard.isMetaPressed || ((alt || control) && !altTypes)) {
     return false;
   }
-  final special = alt ? null : _keys[event.logicalKey];
+  final special = altTypes ? null : _keys[event.logicalKey];
   final text = special == null ? _printable(event.character) : null;
   if (special == null && text == null) return false;
   // The emulator's gRPC input and the iOS simulator type ASCII only: leave

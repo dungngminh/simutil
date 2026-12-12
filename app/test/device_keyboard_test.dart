@@ -122,47 +122,73 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 
-  testWidgets('Option / AltGr characters are typed, Cmd and Ctrl are not', (
+  Future<bool> withKeys(
+    DeviceSession s,
+    List<LogicalKeyboardKey> held,
+    KeyEvent e,
+  ) async {
+    for (final k in held) {
+      await simulateKeyDownEvent(k);
+    }
+    final sent = sendKeyToDevice(s, e);
+    for (final k in held.reversed) {
+      await simulateKeyUpEvent(k);
+    }
+    return sent;
+  }
+
+  final at = _down(LogicalKeyboardKey.keyL, character: '@');
+  const altGr = [LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.altRight];
+
+  testWidgets('Option characters are typed on macOS, Cmd and Ctrl are not', (
     tester,
   ) async {
     final s = _Scrcpy();
-    Future<bool> withKeys(List<LogicalKeyboardKey> held, KeyEvent e) async {
-      for (final k in held) {
-        await simulateKeyDownEvent(k);
-      }
-      final sent = sendKeyToDevice(s, e);
-      for (final k in held.reversed) {
-        await simulateKeyUpEvent(k);
-      }
-      return sent;
-    }
-
-    final at = _down(LogicalKeyboardKey.keyL, character: '@');
     // Option+L on a German Mac layout.
-    expect(await withKeys([LogicalKeyboardKey.altLeft], at), isTrue);
-    // AltGr on Windows arrives as Ctrl+Alt.
-    expect(
-      await withKeys([
-        LogicalKeyboardKey.controlLeft,
-        LogicalKeyboardKey.altRight,
-      ], at),
-      isTrue,
-    );
-    expect(await withKeys([LogicalKeyboardKey.metaLeft], at), isFalse);
+    expect(await withKeys(s, [LogicalKeyboardKey.altLeft], at), isTrue);
+    expect(await withKeys(s, [LogicalKeyboardKey.metaLeft], at), isFalse);
     // Ctrl without Alt is a shortcut (Ctrl+A / C / V are the clipboard's).
     expect(
-      await withKeys([
+      await withKeys(s, [
         LogicalKeyboardKey.controlLeft,
       ], _down(LogicalKeyboardKey.keyQ, character: 'q')),
       isFalse,
     );
-    // Special keys with Alt stay with the app.
+    // Special keys with Option stay with the app.
     expect(
-      await withKeys([
+      await withKeys(s, [
         LogicalKeyboardKey.altLeft,
       ], _down(LogicalKeyboardKey.arrowLeft, character: '')),
       isFalse,
     );
-    expect(s.sent, ['@', '@']);
-  });
+    expect(s.sent, ['@']);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets(
+    'AltGr characters are typed on Windows, a plain Alt is a shortcut',
+    (tester) async {
+      final s = _Scrcpy();
+      // AltGr on Windows arrives as Ctrl+Alt.
+      expect(await withKeys(s, altGr, at), isTrue);
+      expect(
+        await withKeys(s, [
+          LogicalKeyboardKey.altLeft,
+        ], _down(LogicalKeyboardKey.keyF, character: 'f')),
+        isFalse,
+      );
+      expect(s.sent, ['@']);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets('Alt is a shortcut on Linux', (tester) async {
+    final s = _Scrcpy();
+    expect(
+      await withKeys(s, [
+        LogicalKeyboardKey.altLeft,
+      ], _down(LogicalKeyboardKey.keyF, character: 'f')),
+      isFalse,
+    );
+    expect(s.sent, isEmpty);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }
