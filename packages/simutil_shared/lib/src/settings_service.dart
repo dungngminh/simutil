@@ -161,12 +161,14 @@ String mergeSettingsScalars(
   if (deviceAt >= 0) lines[deviceAt] = deviceLine;
 
   if (themeAt < 0 && deviceAt < 0) {
-    // A file that starts its YAML document with `---` (after comments):
+    // A file that starts its YAML document with `---` (after comments and
+    // directives such as `%YAML 1.2`, maybe with a comment of its own):
     // keys above it would make a second document and break the whole file.
-    final start = lines.indexWhere(
-      (l) => l.trim().isNotEmpty && !l.trimLeft().startsWith('#'),
-    );
-    if (start >= 0 && lines[start].trimRight() == '---') {
+    final start = lines.indexWhere((l) {
+      final t = l.trimLeft();
+      return t.isNotEmpty && !t.startsWith('#') && !t.startsWith('%');
+    });
+    if (start >= 0 && _documentStart.hasMatch(lines[start])) {
       lines.insertAll(start + 1, [themeLine, deviceLine]);
       return lines.join('\n');
     }
@@ -183,3 +185,6 @@ String mergeSettingsScalars(
   if (deviceAt < 0) lines.insert(themeAt + 1, deviceLine);
   return lines.join('\n');
 }
+
+/// A `---` line that starts a YAML document, maybe with a comment.
+final _documentStart = RegExp(r'^---\s*(#.*)?$');

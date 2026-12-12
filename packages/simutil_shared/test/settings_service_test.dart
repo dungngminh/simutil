@@ -51,6 +51,21 @@ void main() {
     );
   });
 
+  test('--- with a comment or after a directive still counts', () async {
+    for (final head in ['--- # mine\n', '%YAML 1.2\n---\n']) {
+      File(settingsPath)
+        ..createSync(recursive: true)
+        ..writeAsStringSync('${head}plugins:\n  - name: Foo\n');
+
+      await service().load();
+
+      expect(
+        File(settingsPath).readAsStringSync(),
+        startsWith('${head}theme: dark\n'),
+      );
+    }
+  });
+
   test('load parses theme and last_selected_device_id', () async {
     File(settingsPath)
       ..createSync(recursive: true)
