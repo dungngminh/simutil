@@ -10,6 +10,7 @@ import 'package:simutil_app/src/di.dart';
 import 'package:simutil_app/src/recording/grid_recorder.dart';
 import 'package:simutil_app/src/recording/saved_recordings.dart';
 import 'package:simutil_app/src/recording/screenshot.dart';
+import 'package:simutil_app/src/stream/ios/ios_sim_session.dart';
 import 'package:simutil_app/src/stream/device_keyboard.dart';
 import 'package:simutil_app/src/stream/device_rotation.dart';
 import 'package:simutil_app/src/stream/ios/ios_device_session.dart';
@@ -158,23 +159,31 @@ class _StreamTileState extends State<StreamTile> {
                         showDeviceContextMenu(context, entry.device),
                     child: thumbnail
                         ? _ThumbnailHeader(entry: entry)
-                        : StreamTileHeader(
-                            entry: entry,
-                            session: session,
-                            showResolution:
-                                mode == StreamTileMode.spotlight ||
-                                mode == StreamTileMode.window,
-                            actions: _tileActions(
-                              context,
-                              entry,
-                              session,
-                              mode,
-                              showFrame,
-                              canRecord: !otherRecording,
-                              typing: typing,
-                              onKeyboard: () => typing
-                                  ? _keyboard.unfocus()
-                                  : _keyboard.requestFocus(),
+                        // A Duo's rotate buttons follow its orientation.
+                        : ListenableBuilder(
+                            listenable: Listenable.merge([
+                              if (session case final IosSimSession s
+                                  when s.isDuo)
+                                s.quarterTurns,
+                            ]),
+                            builder: (context, _) => StreamTileHeader(
+                              entry: entry,
+                              session: session,
+                              showResolution:
+                                  mode == StreamTileMode.spotlight ||
+                                  mode == StreamTileMode.window,
+                              actions: _tileActions(
+                                context,
+                                entry,
+                                session,
+                                mode,
+                                showFrame,
+                                canRecord: !otherRecording,
+                                typing: typing,
+                                onKeyboard: () => typing
+                                    ? _keyboard.unfocus()
+                                    : _keyboard.requestFocus(),
+                              ),
                             ),
                           ),
                   ),
@@ -348,7 +357,9 @@ List<TileAction> _tileActions(
           icon: icon,
           label: label,
           priority: 2,
-          onPressed: live ? () => _rotate(context, session, direction) : null,
+          onPressed: live && canRotateTo(session, direction)
+              ? () => _rotate(context, session, direction)
+              : null,
         ),
     TileAction(
       icon: LucideIcons.camera,

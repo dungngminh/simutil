@@ -11,14 +11,13 @@ import 'package:simutil_app/src/devices/slim_mode_cubit.dart';
 import 'package:simutil_app/src/recording/grid_recorder.dart';
 import 'package:simutil_app/src/devices/devices_cubit.dart';
 import 'package:simutil_app/src/settings/device_settings_cubit.dart';
-import 'package:simutil_app/src/settings/view_settings_cubit.dart';
+import 'package:simutil_app/src/stream/ios/frame_pack.dart';
+import 'package:simutil_app/src/stream/ios/iphone_bezels.dart';
 import 'package:simutil_app/src/stream/ios/sim_camera.dart';
 import 'package:simutil_app/src/stream/streams_cubit.dart';
 import 'package:simutil_app/src/ui/shared/device_actions.dart';
 import 'package:simutil_app/src/ui/shared/device_recording.dart';
-import 'package:simutil_app/src/ui/recording_toast.dart';
 import 'package:simutil_app/src/ui/shared/native_menu.dart';
-import 'package:simutil_app/src/ui/shared/pack_device_frame.dart';
 import 'package:simutil_core/simutil_core.dart';
 import 'package:tray_manager/tray_manager.dart' as native;
 
@@ -407,59 +406,49 @@ List<native.MenuItem> _streamItems(
   ];
 }
 
-/// Frame colour of a frame-pack frame (Apple Watch) and the
-/// frames folder choice.
+/// Frame colour of an Apple Watch frame or an iPhone bezel.
 List<native.MenuItem> _framePackItems(
   BuildContext context,
   Device device,
   DeviceSettings settings,
   void Function(DeviceSettings Function(DeviceSettings)) set,
 ) {
-  final view = context.read<ViewSettingsCubit>();
-  final dir = view.stateValue.framesDir;
   final status = context.read<StreamsCubit>().sessionFor(device.id)?.status;
-  final frame = switch (status) {
-    SessionLive(:final width, :final height) => framePack(
-      dir,
-    )?.match(width: width, height: height, deviceName: device.name),
+  final watch = switch (status) {
+    SessionLive(:final width, :final height) => getIt<FramePack>().match(
+      width: width,
+      height: height,
+      deviceName: device.name,
+    ),
     _ => null,
   };
+  final bezel = switch (status) {
+    SessionLive(:final width, :final height) =>
+      getIt<IphoneBezels>()
+          .match(device.name)
+          ?.fitting(Size(width.toDouble(), height.toDouble())),
+    _ => null,
+  };
+  final (colors, shown) = switch ((watch, bezel)) {
+    (final w?, _) => (
+      w.colors,
+      w.colors.contains(settings.frameColor)
+          ? settings.frameColor
+          : w.colors.firstOrNull,
+    ),
+    (_, final b?) => (b.colors, b.colorFor(settings.frameColor)),
+    _ => (const <String>[], null),
+  };
   return [
-    if (frame != null && frame.colors.length > 1)
+    if (colors.length > 1)
       menuSubmenu('Frame colour', [
-        for (final (i, color) in frame.colors.indexed)
+        for (final color in colors)
           menuCheck(
             color,
-            settings.frameColor == color ||
-                (i == 0 && !frame.colors.contains(settings.frameColor)),
+            color == shown,
             () => set((s) => s.copyWith(frameColor: () => color)),
           ),
       ]),
-    menuItem(
-      dir == null
-          ? 'Apple Watch frames folder…'
-          : 'Apple Watch frames: ${dir.split('/').last}…',
-      () async {
-        final picked = await getDirectoryPath(
-          confirmButtonText: 'Use frames',
-          initialDirectory: dir,
-        );
-        if (picked == null) return;
-        if (framePack(picked) == null) {
-          if (!context.mounted) return;
-          showNotice(
-            context,
-            'No frames found',
-            subtitle: 'The folder needs a NewFrames.json',
-            tone: NoticeTone.error,
-          );
-          return;
-        }
-        view.setFramesDir(picked);
-      },
-    ),
-    if (dir != null)
-      menuItem('Stop using frames folder', () => view.setFramesDir(null)),
   ];
 }
 

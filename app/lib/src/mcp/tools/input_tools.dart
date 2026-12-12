@@ -219,6 +219,12 @@ List<McpTool> inputTools(ToolContext c) => [
       if (!canRotate(session)) {
         throw StateError('${device.name} cannot be rotated from SimUtil');
       }
+      if (!canRotateTo(session, direction)) {
+        throw StateError(
+          '${device.name} is in landscape and cannot turn upside down; '
+          'rotate the other way',
+        );
+      }
       await rotateDevice(
         session,
         direction,

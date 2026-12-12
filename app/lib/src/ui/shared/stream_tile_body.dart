@@ -4,9 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:bloc_signals_flutter/bloc_signals_flutter.dart';
 import 'package:flutter/widgets.dart';
 import 'package:simutil_app/src/devices/device_form_factor.dart';
+import 'package:simutil_app/src/di.dart';
 import 'package:simutil_app/src/settings/device_settings_cubit.dart';
-import 'package:simutil_app/src/settings/view_settings_cubit.dart';
+import 'package:simutil_app/src/stream/ios/frame_pack.dart';
 import 'package:simutil_app/src/stream/ios/ios_device_session.dart';
+import 'package:simutil_app/src/stream/ios/iphone_bezels.dart';
 import 'package:simutil_app/src/stream/ios/ios_sim_session.dart';
 import 'package:simutil_app/src/stream/streams_state.dart';
 import 'package:simutil_app/src/ui/shared/apple_device_frame.dart';
@@ -40,25 +42,25 @@ class StreamTileBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = this.session;
-    final framesDir = context.select<ViewSettingsCubit, String?>(
-      (c) => c.stateValue.framesDir,
-    );
     final frameColor = context.select<DeviceSettingsCubit, String?>(
       (c) => c.of(entry.device).frameColor,
     );
-    return switch (entry.status) {
-      SessionLive(:final width, :final height, :final inputBlocked)
-          when session != null =>
-        _live(
-          session,
-          width,
-          height,
-          inputBlocked,
-          framesDir: framesDir,
-          frameColor: frameColor,
-        ),
-      final status => placeholder(status),
-    };
+    return LayoutBuilder(
+      builder: (context, box) => switch (entry.status) {
+        SessionLive(:final width, :final height, :final inputBlocked)
+            when session != null =>
+          _live(
+            session,
+            width,
+            height,
+            inputBlocked,
+            // A tile too narrow for the hinge bar leaves it out.
+            hingeBar: box.maxWidth >= DuoHingeBar.minWidth,
+            frameColor: frameColor,
+          ),
+        final status => placeholder(status),
+      },
+    );
   }
 
   Widget _live(
@@ -66,27 +68,37 @@ class StreamTileBody extends StatelessWidget {
     int width,
     int height,
     bool inputBlocked, {
-    String? framesDir,
+    required bool hingeBar,
     String? frameColor,
   }) {
     final duo = session is IosSimSession && session.isDuo;
+    final bar = duo && hingeBar;
     // An iPhone Duo's frame is the device itself, in 3D.
     if (duo && showFrame) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.all(8),
+            // The render's own margin already spaces the hinge bar.
+            padding: EdgeInsets.only(
+              left: 8,
+              top: 8,
+              right: 8,
+              bottom: bar ? 0 : 8,
+            ),
             child: _Duo3DBox(
               session: session,
               // The open device face on, as the native camera frames it.
               // One shape at every angle: the lit screen flips back and
               // forth while folding, and resizing then would jump.
               aspect: 17 / 12.2,
-              maxHeight: max(0, this.maxVideoHeight - DuoHingeBar.height),
+              maxHeight: max(
+                0,
+                this.maxVideoHeight - (bar ? DuoHingeBar.height : 0),
+              ),
             ),
           ),
-          DuoHingeBar(session: session),
+          if (bar) DuoHingeBar(session: session),
         ],
       );
     }
@@ -95,11 +107,11 @@ class StreamTileBody extends StatelessWidget {
       0.0,
       this.maxVideoHeight -
           (inputBlocked ? 56 : 0) -
-          (duo ? DuoHingeBar.height : 0),
+          (bar ? DuoHingeBar.height : 0),
     );
     final screen = Size(width.toDouble(), height.toDouble());
     final pack = session is IosSimSession && showFrame
-        ? framePack(framesDir)
+        ? getIt<FramePack>()
         : null;
     final packFrame = pack?.match(
       width: width,
@@ -120,6 +132,10 @@ class StreamTileBody extends StatelessWidget {
           chrome: chrome,
           maxHeight: maxHeight,
           onButton: session.press,
+          bezel: session is IosSimSession
+              ? getIt<IphoneBezels>().match(entry.device.name)?.fitting(screen)
+              : null,
+          bezelColor: frameColor,
           child: TouchSurface(session: session),
         ),
       _ => DeviceFrame(
@@ -137,7 +153,8 @@ class StreamTileBody extends StatelessWidget {
         if (inputBlocked) banner(session),
         Padding(
           padding: const EdgeInsets.all(8),
-          child: session is IosSimSession
+          // A Duo's stream comes upright; only its 3D view turns.
+          child: session is IosSimSession && !duo
               ? _Upright(
                   turns: session.quarterTurns,
                   maxHeight: maxVideoHeight,
@@ -145,7 +162,7 @@ class StreamTileBody extends StatelessWidget {
                 )
               : frame(maxVideoHeight),
         ),
-        if (duo) DuoHingeBar(session: session),
+        if (bar) DuoHingeBar(session: session),
       ],
     );
   }
@@ -195,7 +212,10 @@ class _Upright extends StatelessWidget {
 }
 
 /// The iPhone Duo 3D view in a box of the device's shape, fitting the
-/// width and [maxHeight] as the 2D frame does.
+/// width and [maxHeight] as the 2D frame does, centred in a box of fixed
+/// height, turned by the session's quarter turns as [_Upright] turns the
+/// 2D frame. Touches land in the unturned view, so the native hit test
+/// needs no mapping.
 class _Duo3DBox extends StatelessWidget {
   const _Duo3DBox({
     required this.session,
@@ -209,13 +229,28 @@ class _Duo3DBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final height = min(maxHeight, box.maxWidth / aspect);
-      return SizedBox(
-        width: height * aspect,
-        height: height,
-        child: Duo3DView(session: session),
-      );
-    },
+    builder: (context, box) => ValueListenableBuilder(
+      valueListenable: session.quarterTurns,
+      builder: (context, turns, _) {
+        // Sideways, the device's width spans the height.
+        final shown = turns.isOdd ? 1 / aspect : aspect;
+        final height = min(maxHeight, box.maxWidth / shown);
+        // One box for either turn (the sideways one is the taller), so
+        // turning does not move the hinge bar under it.
+        return SizedBox(
+          height: min(maxHeight, box.maxWidth * max(aspect, 1 / aspect)),
+          child: Center(
+            child: SizedBox(
+              width: height * shown,
+              height: height,
+              child: RotatedBox(
+                quarterTurns: turns,
+                child: Duo3DView(session: session),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
   );
 }

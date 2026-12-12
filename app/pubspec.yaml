@@ -42,3 +42,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+    - assets/frames/
+    - assets/bezels/
