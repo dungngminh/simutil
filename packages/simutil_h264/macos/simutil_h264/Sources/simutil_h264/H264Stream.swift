@@ -158,6 +158,7 @@ final class H264Stream: NSObject {
     }
     // Cleared only once a key frame reaches the decoder; if it fails there,
     // markFailed starts over.
+    let recovering = needKey
     needKey = false
     // Synchronous decode: the output may run before this returns, also on
     // an error that the return value reports again.
@@ -172,6 +173,9 @@ final class H264Stream: NSObject {
         // Dropped on purpose (real-time mode): nothing to show, not broken.
       } else if status == noErr, let image {
         self.lock.lock()
+        // Recovered with a key frame queued before the failure: a failure
+        // the caller has not seen yet is over, so it need not ask again.
+        if recovering { self.failed = false }
         self.latest = image
         self.fresh = true
         self.decoded += 1
