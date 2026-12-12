@@ -6,6 +6,11 @@
   the device clipboard (`clipboard` stream of copied text, `copy()`,
   `selectAll()`, `paste(text)`); implementations report copies with
   `reportCopy` and end the stream with `closeClipboard`.
+- `DeviceListException`: `DeviceService.getSimulators` /
+  `getPhysicalDevices` document throwing it when the platform tool is
+  installed but listing fails, and returning an empty list only when the
+  tooling is missing, so callers can tell a failed lookup from no devices.
+  `FakeDeviceService.listError` makes both throw it.
 
 ## 1.4.0
 
