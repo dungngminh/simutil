@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whole window redrawing at full refresh rate. iOS simulator frames are
   now copied on the GPU, halving the CPU cost of each moving simulator
   screen.
+- Lower memory use while streaming iOS simulators: each simulator is
+  streamed at the size it takes on screen, so a small grid tile no longer
+  keeps full-resolution frames.
 
 ## [0.7.0] - 2026-12-13
 

@@ -11,6 +11,7 @@ import CoreVideo
 import FlutterMacOS
 import IOSurface
 import Metal
+import MetalPerformanceShaders
 
 // MARK: - Private frameworks
 
@@ -190,11 +191,30 @@ final class SimCapture: NSObject, FlutterTexture {
     return panelValue.map { ($0, duo?.quarterTurns($0) ?? 0) }
   }
 
-  /// Pixel size of the last frame (after rotation).
+  /// Pixel size of the screen (after rotation); frames may be smaller,
+  /// scaled to [setViewSize].
   var size: (Int, Int)? {
     lock.lock()
     defer { lock.unlock() }
-    return latest.map { (CVPixelBufferGetWidth($0), CVPixelBufferGetHeight($0)) }
+    return fullSize
+  }
+  /// Under `lock`.
+  private var fullSize: (Int, Int)?
+
+  /// Capture queue: the largest frame the view shows, in pixels.
+  private var viewSize: (Int, Int)?
+
+  /// Scales later frames to fit `width` x `height` pixels (never up): a
+  /// grid tile needs a fraction of the screen's pixels, and each frame in
+  /// flight is a buffer of that size.
+  func setViewSize(_ width: Int, _ height: Int) {
+    queue.async { [self] in
+      let size = width > 0 && height > 0 ? (width, height) : nil
+      if size?.0 == viewSize?.0 && size?.1 == viewSize?.1 { return }
+      viewSize = size
+      lastFrame = nil
+      capture()
+    }
   }
 
   func start(device: NSObject) throws {
@@ -336,6 +356,9 @@ final class SimCapture: NSObject, FlutterTexture {
       // view around it turns instead.
       if onFrame3D != nil { turns = panel.portraitTurns }
     }
+    // Until the view tells its size a frame would be full size, and the
+    // buffers it leaves behind outlive the pool. setViewSize captures again.
+    if duo == nil && viewSize == nil { return }
     let key = (IOSurfaceGetID(surface), IOSurfaceGetSeed(surface), turns)
     if let lastFrame, lastFrame == key { return }
     lastFrame = key
@@ -346,9 +369,11 @@ final class SimCapture: NSObject, FlutterTexture {
       let copy = copyBuffer(source, quarterTurns: turns)
     else { return }
 
-    let size = (CVPixelBufferGetWidth(copy), CVPixelBufferGetHeight(copy))
+    let (sw, sh) = (CVPixelBufferGetWidth(source), CVPixelBufferGetHeight(source))
+    let size = turns & 1 == 1 ? (sh, sw) : (sw, sh)
     lock.lock()
-    let sizeChanged = latest.map { (CVPixelBufferGetWidth($0), CVPixelBufferGetHeight($0)) != size } ?? true
+    let sizeChanged = fullSize.map { $0 != size } ?? true
+    fullSize = size
     latest = copy
     fresh = true
     lock.unlock()
@@ -362,7 +387,15 @@ final class SimCapture: NSObject, FlutterTexture {
   /// a pooled BGRA buffer Flutter can hold on to.
   private func copyBuffer(_ source: CVPixelBuffer, quarterTurns: Int = 0) -> CVPixelBuffer? {
     let sw = CVPixelBufferGetWidth(source), sh = CVPixelBufferGetHeight(source)
-    let (w, h) = quarterTurns & 1 == 1 ? (sh, sw) : (sw, sh)
+    var (w, h) = quarterTurns & 1 == 1 ? (sh, sw) : (sw, sh)
+    // A Duo's 3D view draws the frame at its own size, and a turned frame
+    // is copied on the CPU: those stay full size.
+    let scaled = quarterTurns & 3 == 0 && duo == nil
+      && CVPixelBufferGetPixelFormatType(source) == kCVPixelFormatType_32BGRA
+    if scaled, let (vw, vh) = viewSize {
+      let s = min(Double(vw) / Double(w), Double(vh) / Double(h), 1)
+      (w, h) = (max(1, Int((Double(w) * s).rounded())), max(1, Int((Double(h) * s).rounded())))
+    }
     if pool == nil || poolSize != (w, h) {
       let attrs: [String: Any] = [
         kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
@@ -381,6 +414,8 @@ final class SimCapture: NSObject, FlutterTexture {
       == kCVReturnSuccess, let dst = out
     else { return nil }
     if quarterTurns & 3 == 0, gpuCopy(source, to: dst) { return dst }
+    // The CPU copy below cannot scale.
+    if scaled && (w, h) != (sw, sh) { return nil }
     CVPixelBufferLockBaseAddress(source, .readOnly)
     CVPixelBufferLockBaseAddress(dst, [])
     defer {
@@ -415,11 +450,12 @@ final class SimCapture: NSObject, FlutterTexture {
 
   private static let gpu = MTLCreateSystemDefaultDevice()
   private static let blitQueue = gpu?.makeCommandQueue()
+  private lazy var scaler = Self.gpu.map { MPSImageBilinearScale(device: $0) }
 
-  /// Copies a BGRA frame on the GPU: a full-resolution `memcpy` per frame
-  /// costs a CPU core's worth of memory bandwidth at 60 fps. False when the
-  /// frame is not plain BGRA or Metal is unavailable; the caller then
-  /// copies on the CPU.
+  /// Copies a BGRA frame on the GPU, scaled to `dst`'s size: a
+  /// full-resolution `memcpy` per frame costs a CPU core's worth of memory
+  /// bandwidth at 60 fps. False when the frame is not plain BGRA or Metal is
+  /// unavailable; the caller then copies on the CPU.
   private func gpuCopy(_ source: CVPixelBuffer, to dst: CVPixelBuffer) -> Bool {
     guard let device = Self.gpu, let queue = Self.blitQueue,
       CVPixelBufferGetPixelFormatType(source) == kCVPixelFormatType_32BGRA,
@@ -427,11 +463,16 @@ final class SimCapture: NSObject, FlutterTexture {
       let to = CVPixelBufferGetIOSurface(dst)?.takeUnretainedValue()
     else { return false }
     guard let src = texture(from, device), let out = texture(to, device),
-      let buffer = queue.makeCommandBuffer(),
-      let blit = buffer.makeBlitCommandEncoder()
+      let buffer = queue.makeCommandBuffer()
     else { return false }
-    blit.copy(from: src, to: out)
-    blit.endEncoding()
+    if (src.width, src.height) == (out.width, out.height) {
+      guard let blit = buffer.makeBlitCommandEncoder() else { return false }
+      blit.copy(from: src, to: out)
+      blit.endEncoding()
+    } else {
+      guard let scaler else { return false }
+      scaler.encode(commandBuffer: buffer, sourceTexture: src, destinationTexture: out)
+    }
     buffer.commit()
     // The simulator recycles the source surface: finish before it does.
     buffer.waitUntilCompleted()
@@ -452,6 +493,8 @@ final class SimCapture: NSObject, FlutterTexture {
     if textures.count >= 8 { textures.removeAll() }
     let desc = MTLTextureDescriptor.texture2DDescriptor(
       pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false)
+    // The scaler writes the pool's buffers from a shader.
+    desc.usage = [.shaderRead, .shaderWrite]
     let texture = device.makeTexture(descriptor: desc, iosurface: surface, plane: 0)
     textures[id] = texture
     return texture
@@ -1138,6 +1181,9 @@ final class SimStreamPlugin: NSObject, FlutterPlugin {
       result(nil)
     case "frames":
       result(sessions[udid]?.capture.framesShown ?? 0)
+    case "view_size":
+      sessions[udid]?.capture.setViewSize(args["width"] as? Int ?? 0, args["height"] as? Int ?? 0)
+      result(nil)
     case "type":
       guard let hid = sessions[udid]?.hid else {
         return result(FlutterError(code: "type", message: "No input for \(udid)", details: nil))
