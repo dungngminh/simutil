@@ -30,4 +30,23 @@ void main() {
     expect(real.readAsStringSync(), 'new');
     expect(dir.listSync().map((e) => e.path).toSet(), {real.path, link.path});
   }, testOn: '!windows');
+
+  test('creates a missing symlink target and keeps the link', () async {
+    final link = Link('${dir.path}/settings.yaml')..createSync('real.yaml');
+
+    await writeAtomically(File(link.path), 'new');
+
+    expect(FileSystemEntity.isLinkSync(link.path), isTrue);
+    expect(File('${dir.path}/real.yaml').readAsStringSync(), 'new');
+  }, testOn: '!windows');
+
+  test('keeps the file mode', () async {
+    final file = File('${dir.path}/settings.yaml')..writeAsStringSync('old');
+    await Process.run('chmod', ['600', file.path]);
+
+    await writeAtomically(file, 'new');
+
+    expect(file.readAsStringSync(), 'new');
+    expect(file.statSync().mode & 0x1ff, 0x180); // 0600
+  }, testOn: '!windows');
 }

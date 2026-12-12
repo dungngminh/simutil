@@ -9,7 +9,7 @@
 - `SettingsService` and `AppStateService` write their files atomically
   (temporary file, then rename), so a TUI and a CLI command running at once
   never read an empty file. A symlinked file is written through, so the
-  link stays.
+  link stays, and the file keeps its permissions.
 - `AppStateService.load` reads each field on its own: one of the wrong type
   no longer drops the others.
 
