@@ -2,6 +2,7 @@
 // turns stdin lines into HID events backboardd treats as built-in hardware.
 //
 //   hinge <degrees>                          hinge angle, 0 closed .. 180 flat
+//   orientation <portrait|landscape-left|landscape-right>  how the device is held
 //   touch <outer|inner> <down|move|up> <x> <y>  x, y normalized to the panel's
 //                                            native (portrait) orientation
 //
@@ -106,6 +107,19 @@ static void hinge(double degrees) {
   CFRelease(data);
 }
 
+/// Holds the device [value] (`devicectl device orientation` does not reach
+/// a Duo): Device Hub's orientation picker, read by locationd from the
+/// same vendor service as the hinge.
+static void orientation(NSString *value) {
+  NSDictionary *payload =
+      @{@"source" : @"orientation-picker-control", @"type" : @"enum", @"value" : value};
+  CFDataRef data = IOCFSerialize((__bridge CFTypeRef)payload, 0);
+  dispatchEvent(hingeService, IOHIDEventCreateVendorDefinedEvent(
+                                  kCFAllocatorDefault, mach_absolute_time(), 0xff61, 0x5b, 0,
+                                  CFDataGetBytePtr(data), CFDataGetLength(data), 0));
+  CFRelease(data);
+}
+
 static void touch(NSString *panel, NSString *phase, double x, double y) {
   SDService *s = touchServices[panel];
   BOOL down = [phase isEqualToString:@"down"], up = [phase isEqualToString:@"up"];
@@ -184,6 +198,8 @@ int main(int argc, char **argv) {
         dispatch_async(dispatch_get_main_queue(), ^{
           if ([w[0] isEqualToString:@"hinge"] && w.count == 2) {
             hinge(w[1].doubleValue);
+          } else if ([w[0] isEqualToString:@"orientation"] && w.count == 2) {
+            orientation(w[1]);
           } else if ([w[0] isEqualToString:@"touch"] && w.count == 5) {
             touch(w[1], w[2], w[3].doubleValue, w[4].doubleValue);
           }

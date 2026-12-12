@@ -162,8 +162,17 @@ final class SimCapture: NSObject, FlutterTexture {
   private var onFrame3D: (() -> Void)?
 
   func setOnFrame3D(_ callback: (() -> Void)?) {
-    queue.async { self.onFrame3D = callback }
+    queue.async {
+      self.onFrame3D = callback
+      // The panel turn depends on it (see capture).
+      self.capture()
+    }
   }
+
+  /// An iPhone Duo turned: clockwise quarter turns of the device from
+  /// portrait (see [DuoBridge.deviceTurns]).
+  var onDuoTurns: ((Int) -> Void)?
+  private var lastDuoTurns: Int?
 
   /// Set before [start] for an iPhone Duo: the capture then follows the lit
   /// panel and turns it upright.
@@ -242,7 +251,8 @@ final class SimCapture: NSObject, FlutterTexture {
   }
 
   private func orientationChanged() {
-    guard let value = descriptors.lazy.compactMap({ SimFrameworks.uiOrientation($0.0) }).first,
+    // A Duo reports its turns per panel (onDuoTurns).
+    guard duo == nil, let value = descriptors.lazy.compactMap({ SimFrameworks.uiOrientation($0.0) }).first,
       value != lastOrientation
     else { return }
     lastOrientation = value
@@ -312,7 +322,19 @@ final class SimCapture: NSObject, FlutterTexture {
     // A Duo panel drawn before its rotation is known would show sideways
     // in the wrong frame for a moment.
     if let duo, let panel = shownPanel?.0, !duo.knowsRotation(panel) { return }
-    let turns = shownPanel?.1 ?? 0
+    var turns = shownPanel?.1 ?? 0
+    if let (panel, panelTurns) = shownPanel {
+      // The device's turn, not the lit panel's: folding onto a panel whose
+      // UI stays portrait would otherwise flip the 3D view on the hinge.
+      let relative = duo?.deviceTurns ?? (panelTurns - panel.portraitTurns) & 3
+      if relative != lastDuoTurns {
+        lastDuoTurns = relative
+        onDuoTurns?(relative)
+      }
+      // The 3D model's screen shows the panel as held in portrait; the
+      // view around it turns instead.
+      if onFrame3D != nil { turns = panel.portraitTurns }
+    }
     let key = (IOSurfaceGetID(surface), IOSurfaceGetSeed(surface), turns)
     if let lastFrame, lastFrame == key { return }
     lastFrame = key
@@ -967,11 +989,13 @@ struct SimStreamError: LocalizedError {
 /// `simutil/ios_stream` channel: start(udid) → {textureId, width, height},
 /// chrome(udid, model?) → device frame (of a hardware model when given),
 /// stop(udid), touch(udid, phase, x, y), press(udid, button),
-/// hinge(udid, angle) on an iPhone Duo (start then also returns duo, hinge),
+/// hinge(udid, angle) and rotate(udid, direction) on an iPhone Duo (start
+/// then also returns duo, hinge),
 /// frames(udid) → frames shown.
 /// Pushed back: `size` (framebuffer size changes) and `orientation`
 /// (udid, orientation: the UI orientation, 1 portrait, 2 upside down,
-/// 3 landscape left, 4 landscape right).
+/// 3 landscape left, 4 landscape right; on an iPhone Duo instead turns: the
+/// device's clockwise quarter turns from portrait).
 final class SimStreamPlugin: NSObject, FlutterPlugin {
   private let textures: FlutterTextureRegistry
   private let channel: FlutterMethodChannel
@@ -1043,6 +1067,16 @@ final class SimStreamPlugin: NSObject, FlutterPlugin {
       let open = session.capture.shownPanel?.0 == .inner
       duo.hinge(to: args["angle"] as? Double ?? 180, from: open ? 180 : 0)
       result(nil)
+    case "rotate":
+      guard let duo = sessions[udid]?.duo else {
+        return result(FlutterError(code: "rotate", message: "Not an iPhone Duo", details: nil))
+      }
+      do {
+        try duo.rotate(right: args["direction"] as? String == "right")
+        result(nil)
+      } catch {
+        result(FlutterError(code: "rotate", message: error.localizedDescription, details: nil))
+      }
     case "chrome":
       // A real device's frame comes from the simulator type of its model.
       if let model = args["model"] as? String {
@@ -1128,6 +1162,11 @@ final class SimStreamPlugin: NSObject, FlutterPlugin {
     capture.onSize = { [weak self] w, h in
       DispatchQueue.main.async {
         self?.channel.invokeMethod("size", arguments: ["udid": udid, "width": w, "height": h])
+      }
+    }
+    capture.onDuoTurns = { [weak self] turns in
+      DispatchQueue.main.async {
+        self?.channel.invokeMethod("orientation", arguments: ["udid": udid, "turns": turns])
       }
     }
     capture.onOrientation = { [weak self] value in

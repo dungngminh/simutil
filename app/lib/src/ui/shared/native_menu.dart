@@ -16,7 +16,8 @@ var _building = <Object>[];
 void showNativeMenu(List<List<native.MenuItem>> Function() build) {
   _building = [];
   final sections = build().where((items) => items.isNotEmpty);
-  final menu = native.Menu.create()!;
+  final menu = native.Menu.create();
+  if (menu == null) return;
   for (final (i, items) in sections.indexed) {
     if (i > 0) menu.addSeparator();
     items.forEach(menu.addItem);

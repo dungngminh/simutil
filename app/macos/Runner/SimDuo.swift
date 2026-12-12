@@ -20,6 +20,11 @@ enum DuoPanel: String {
     }
   }
 
+  /// Clockwise quarter turns that show the panel upright with the device
+  /// held in portrait (the helper's report then): the 3D model's screens
+  /// are mapped for this.
+  var portraitTurns: Int { self == .inner ? 1 : 0 }
+
   /// The panel whose framebuffer is [surface], by size.
   static func of(_ surface: IOSurface) -> DuoPanel? {
     let size = (IOSurfaceGetWidth(surface), IOSurfaceGetHeight(surface))
@@ -111,6 +116,16 @@ final class DuoBridge {
     return turns[panel] ?? 0
   }
 
+  /// Clockwise quarter turns of the device from portrait (1 landscape
+  /// right, 3 landscape left), nil until the helper reports it. The inner
+  /// panel's rotation is the device's (see [rotate]); the outer panel's UI
+  /// can stay portrait (an iPhone app) while the device lies sideways.
+  var deviceTurns: Int? {
+    lock.lock()
+    defer { lock.unlock() }
+    return turns[.inner].map { ($0 - DuoPanel.inner.portraitTurns) & 3 }
+  }
+
   /// Whether [panel]'s rotation is known: the helper reports each panel
   /// once it starts. After 2 s without a report, unrotated is assumed.
   func knowsRotation(_ panel: DuoPanel) -> Bool {
@@ -148,6 +163,18 @@ final class DuoBridge {
     writes.async { [input] in
       try? input.fileHandleForWriting.write(contentsOf: Data((line + "\n").utf8))
     }
+  }
+
+  /// Turns the device a quarter turn, stepping the inner panel's rotation
+  /// (landscape left 0, portrait 1, landscape right 2). A Duo has no upside
+  /// down, so the turn past either landscape throws.
+  func rotate(right: Bool) throws {
+    let held = ["landscape-left", "portrait", "landscape-right"]
+    let next = quarterTurns(.inner) + (right ? 1 : -1)
+    guard held.indices.contains(next) else {
+      throw SimStreamError("An iPhone Duo cannot turn upside down")
+    }
+    send("orientation \(held[next])")
   }
 
   func touch(_ panel: DuoPanel, phase: String, x: Double, y: Double) {

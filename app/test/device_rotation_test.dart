@@ -26,6 +26,28 @@ void main() {
     ]);
   });
 
+  test('an iPhone Duo stops at either landscape', () {
+    final duo = IosSimSession(
+      'SIM-1',
+      exec: FakeCommandExec((_, _) => FakeCommandExec.ok()),
+    )..isDuo = true;
+    bool can(RotateDirection d) => canRotateTo(duo, d);
+    expect(
+      [can(RotateDirection.left), can(RotateDirection.right)],
+      [true, true],
+    );
+    duo.quarterTurns.value = 1; // landscape right
+    expect(
+      [can(RotateDirection.left), can(RotateDirection.right)],
+      [true, false],
+    );
+    duo.quarterTurns.value = 3; // landscape left
+    expect(
+      [can(RotateDirection.left), can(RotateDirection.right)],
+      [false, true],
+    );
+  });
+
   test('a devicectl failure surfaces', () {
     final exec = FakeCommandExec((_, _) => FakeCommandExec.fail('no device'));
     expect(

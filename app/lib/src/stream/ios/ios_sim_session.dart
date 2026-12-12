@@ -48,7 +48,8 @@ class IosSimSession with DeviceClipboard implements DeviceSession {
 
   /// Quarter turns clockwise that show the framebuffer upright. It stays
   /// portrait while the app on screen turns (UI orientation), so the stream
-  /// is turned to match.
+  /// is turned to match. On an iPhone Duo the stream comes upright, and
+  /// these turn its 3D view instead.
   final quarterTurns = ValueNotifier<int>(0);
 
   /// Whether this simulator is an iPhone Duo (two screens and a hinge).
@@ -67,6 +68,8 @@ class IosSimSession with DeviceClipboard implements DeviceSession {
       switch (call.method) {
         case 'size':
           session?._live(args['width']! as int, args['height']! as int);
+        case 'orientation' when args['turns'] is int:
+          session?.quarterTurns.value = args['turns']! as int;
         case 'orientation':
           session?.quarterTurns.value = switch (args['orientation']) {
             2 => 2, // upside down
@@ -201,6 +204,17 @@ class IosSimSession with DeviceClipboard implements DeviceSession {
   /// Left / Right. Apps that support the new orientation turn, and
   /// [quarterTurns] follows them.
   Future<void> rotate(RotateDirection direction) async {
+    // devicectl does nothing to an iPhone Duo; its own HID bridge turns it.
+    if (isDuo) {
+      try {
+        return await _channel.invokeMethod<void>('rotate', {
+          'udid': udid,
+          'direction': direction.name,
+        });
+      } on PlatformException catch (e) {
+        throw StateError(e.message ?? e.code);
+      }
+    }
     final result = await _exec.run(
       'xcrun',
       arguments: [

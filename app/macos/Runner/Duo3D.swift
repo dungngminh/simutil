@@ -135,8 +135,8 @@ final class Duo3D: NSObject, FlutterTexture {
       guard let (panel, u, v) = hit(x: x, y: y, panel: phase == "down" ? nil : touching)
       else { return false }
       if phase == "down" { touching = panel }
-      // The screen shows the framebuffer turned upright, as the flat view.
-      let point = SimDuo.panelPoint(x: u, y: v, quarterTurns: bridge.quarterTurns(panel))
+      // The screen shows the panel as held in portrait (see SimCapture).
+      let point = SimDuo.panelPoint(x: u, y: v, quarterTurns: panel.portraitTurns)
       bridge.touch(panel, phase: phase, x: min(1, max(0, point.0)), y: min(1, max(0, point.1)))
       if phase == "up" { touching = nil }
       return true
