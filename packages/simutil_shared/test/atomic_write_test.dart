@@ -19,4 +19,15 @@ void main() {
     expect(file.readAsStringSync(), anyOf(a, b));
     expect(dir.listSync().map((e) => e.path), [file.path]);
   });
+
+  test('writes through a symlink and keeps it', () async {
+    final real = File('${dir.path}/real.yaml')..writeAsStringSync('old');
+    final link = Link('${dir.path}/settings.yaml')..createSync(real.path);
+
+    await writeAtomically(File(link.path), 'new');
+
+    expect(FileSystemEntity.isLinkSync(link.path), isTrue);
+    expect(real.readAsStringSync(), 'new');
+    expect(dir.listSync().map((e) => e.path).toSet(), {real.path, link.path});
+  }, testOn: '!windows');
 }
