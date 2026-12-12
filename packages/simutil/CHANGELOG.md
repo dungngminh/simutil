@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `simutil list` warns when a platform's devices could not be listed
+  instead of quietly showing none, and still lists the other platforms.
+- The TUI says "Failed to refresh …" when listing devices fails, instead
+  of looking as if no devices were connected.
+
 ## [1.3.0] - 2026-11-21
 
 ### Added
