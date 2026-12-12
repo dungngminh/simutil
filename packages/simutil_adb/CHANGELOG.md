@@ -8,6 +8,8 @@
   `SET_CLIPBOARD` / `GET_CLIPBOARD` and clipboard device messages; the
   emulator's `setClipboard` / `streamClipboard`).
 - `EmulatorInput.withControl` for Ctrl shortcuts.
+- `ScrcpyProtocol.text` and `setClipboard` cut text over the byte limit at
+  a character boundary instead of mid UTF-8 sequence.
 - `ScrcpyProtocol.setClipboard` / `copy` and `ScrcpyDeviceParser` for the
   control socket's device messages.
 

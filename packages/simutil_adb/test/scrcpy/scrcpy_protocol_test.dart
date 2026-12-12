@@ -96,6 +96,12 @@ void main() {
     expect(ScrcpyProtocol.copy(), [8, 1]);
   });
 
+  test('text is cut at a character boundary', () {
+    // 299 ASCII bytes, then a 2-byte é straddling the 300-byte limit.
+    final cut = ScrcpyProtocol.text('${'a' * 299}é');
+    expect(cut.length, 5 + 299);
+  });
+
   test('device parser returns clipboard texts across chunks', () {
     final bytes = [
       1, ..._u64(7), // ack clipboard
