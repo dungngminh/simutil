@@ -13,7 +13,7 @@ import 'package:simutil_app/src/stream/ios/sim_camera.dart';
 /// [DeviceSession] for a booted iOS simulator, backed by the native
 /// `SimStreamPlugin` (macOS): the framebuffer is a Flutter texture and input
 /// goes through SimulatorKit's HID client.
-class IosSimSession implements DeviceSession {
+class IosSimSession with DeviceClipboard implements DeviceSession {
   /// Creates a session for simulator [udid]; call [start] to connect.
   IosSimSession(this.udid, {required CommandExec exec})
     : _exec = exec,
@@ -50,6 +50,13 @@ class IosSimSession implements DeviceSession {
   /// portrait while the app on screen turns (UI orientation), so the stream
   /// is turned to match.
   final quarterTurns = ValueNotifier<int>(0);
+
+  /// Whether this simulator is an iPhone Duo (two screens and a hinge).
+  bool isDuo = false;
+
+  /// An iPhone Duo's hinge angle in degrees, 0 closed .. 180 flat; the
+  /// stream follows the panel SpringBoard lights.
+  final hinge = ValueNotifier<double>(180);
 
   static void _ensureHandler() {
     if (_handlerSet) return;
@@ -110,6 +117,10 @@ class IosSimSession implements DeviceSession {
         'udid': udid,
       }))!;
       textureId = result['textureId']! as int;
+      isDuo = result['duo'] == true;
+      // A Duo's input goes through its own HID bridge, not the legacy path.
+      if (isDuo) _inputBlocked = false;
+      if (result['hinge'] case final num angle) hinge.value = angle.toDouble();
       setFrameCounter(this, _framesShown);
       chrome ??= await AppleChrome.load(
         _channel,
@@ -130,6 +141,7 @@ class IosSimSession implements DeviceSession {
   /// Re-reads the Device Hub flag, which Xcode can set after [start], and
   /// re-emits [SessionLive] when it changed. Returns whether input is blocked.
   Future<bool> refreshInputBlocked() async {
+    if (isDuo) return false;
     final blocked = await _isInputShadowed();
     if (blocked != _inputBlocked) {
       _inputBlocked = blocked;
@@ -201,6 +213,46 @@ class IosSimSession implements DeviceSession {
     if (!result.success) throw StateError(result.stderr.trim());
   }
 
+  /// Opens the iPhone Duo 3D view drawn at [width] x [height] pixels;
+  /// returns its texture id. Throws a [PlatformException] when this Xcode
+  /// has no model of the device.
+  Future<int> open3d(int width, int height) async =>
+      (await _channel.invokeMethod<int>('duo3d_open', {
+        'udid': udid,
+        'width': width,
+        'height': height,
+      }))!;
+
+  void resize3d(int width, int height) => _channel.invokeMethod<void>(
+    'duo3d_size',
+    {'udid': udid, 'width': width, 'height': height},
+  );
+
+  /// A pointer on the 3D view at ([x], [y]) normalized to it; true when it
+  /// is on a screen (a down there starts a touch).
+  Future<bool> touch3d(TouchPhase phase, double x, double y) async =>
+      await _channel.invokeMethod<bool>('duo3d_touch', {
+        'udid': udid,
+        'phase': phase.name,
+        'x': x,
+        'y': y,
+      }) ??
+      false;
+
+  Future<void> close3d() =>
+      _channel.invokeMethod<void>('duo3d_close', {'udid': udid});
+
+  /// Folds an iPhone Duo to [angle] degrees (clamped to 0..180); the
+  /// simulator sweeps there, swapping screens at about 85°.
+  Future<void> setHinge(double angle) async {
+    if (!isDuo) throw StateError('$udid is not an iPhone Duo');
+    hinge.value = angle.clamp(0.0, 180.0);
+    await _channel.invokeMethod<void>('hinge', {
+      'udid': udid,
+      'angle': hinge.value,
+    });
+  }
+
   @override
   void press(DeviceButton button) {
     _channel.invokeMethod<void>('press', {'udid': udid, 'button': button.name});
@@ -218,6 +270,47 @@ class IosSimSession implements DeviceSession {
       );
 
   Future<void> _typing = Future.value();
+
+  /// Presses Cmd+C, then reads the pasteboard once the app had time to
+  /// write it.
+  /// ponytail: fixed wait; iOS has no pasteboard-change hook to wait on.
+  @override
+  Future<void> copy() async {
+    await _command('c');
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final result = await _exec.run(
+      'xcrun',
+      arguments: ['simctl', 'pbpaste', udid],
+      timeout: const Duration(seconds: 10),
+    );
+    if (result.success) reportCopy(result.stdout);
+  }
+
+  @override
+  Future<void> selectAll() => _command('a');
+
+  /// `simctl pbcopy` reads stdin: the shell pipes [text] in as an argument,
+  /// never as script. Without a UTF-8 locale (an app opened from Finder has
+  /// none) pbcopy garbles anything outside ASCII.
+  @override
+  Future<void> paste(String text) async {
+    final result = await _exec.run(
+      '/bin/sh',
+      arguments: [
+        '-c',
+        r'printf %s "$1" | LC_ALL=en_US.UTF-8 xcrun simctl pbcopy "$2"',
+        'sh',
+        text,
+        udid,
+      ],
+      timeout: const Duration(seconds: 10),
+    );
+    if (!result.success) throw StateError(result.stderr.trim());
+    await _command('v');
+  }
+
+  Future<void> _command(String key) =>
+      _channel.invokeMethod<void>('command', {'udid': udid, 'key': key});
 
   /// The frontmost app's accessibility elements, frames normalized 0..1.
   Future<List<UiElement>> accessibilityElements() async {
@@ -279,6 +372,8 @@ class IosSimSession implements DeviceSession {
     await _channel.invokeMethod<void>('stop', {'udid': udid});
     // Closing the stream turns the simulator's camera (and webcam) off too.
     await SimCamera.stop(udid);
+    await closeClipboard();
     await _statusController.close();
+    hinge.dispose();
   }
 }

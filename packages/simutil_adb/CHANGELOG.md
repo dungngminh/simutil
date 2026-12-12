@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.0
+
+- `ScrcpySession` and `EmulatorGrpcSession` mix in `DeviceClipboard`:
+  `paste` sets the device clipboard and pastes it, `copy` presses the copy
+  key, `selectAll` presses Ctrl+A, and `clipboard` reports every text the device copies (scrcpy
+  `SET_CLIPBOARD` / `GET_CLIPBOARD` and clipboard device messages; the
+  emulator's `setClipboard` / `streamClipboard`).
+- `EmulatorInput.withControl` for Ctrl shortcuts.
+- `ScrcpyProtocol.setClipboard` / `copy` and `ScrcpyDeviceParser` for the
+  control socket's device messages.
+
 ## 1.5.0
 
 - `AndroidDeviceService.launchDevice` returns once the emulator is up

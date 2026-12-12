@@ -15,8 +15,16 @@ abstract final class ScrcpyProtocol {
   static const _msgInjectKeycode = 0;
   static const _msgInjectText = 1;
   static const _msgInjectTouch = 2;
+  static const _msgGetClipboard = 8;
+  static const _msgSetClipboard = 9;
   static const _msgSetDisplayPower = 10;
   static const _msgResetVideo = 17;
+
+  /// `AKEYCODE_A`.
+  static const keyA = 29;
+
+  /// `AMETA_CTRL_ON | AMETA_CTRL_LEFT_ON`.
+  static const metaCtrl = 0x3000;
 
   /// `AKEYCODE_HOME`.
   static const keyHome = 3;
@@ -54,6 +62,30 @@ abstract final class ScrcpyProtocol {
   /// off without stopping the capture.
   static Uint8List displayPower(bool on) =>
       Uint8List.fromList([_msgSetDisplayPower, on ? 1 : 0]);
+
+  /// Encodes `GET_CLIPBOARD` after pressing the device's copy key: the
+  /// device answers with a clipboard message ([ScrcpyDeviceParser]).
+  static Uint8List copy() => Uint8List.fromList([_msgGetClipboard, 1]);
+
+  /// Longest clipboard text the server accepts, in UTF-8 bytes.
+  static const maxClipboardLength = (1 << 18) - 14;
+
+  /// Encodes `SET_CLIPBOARD`: sets the device clipboard to [text] (cut at
+  /// [maxClipboardLength] bytes) and, with [paste], pastes it.
+  static Uint8List setClipboard(String text, {bool paste = false}) {
+    var bytes = utf8.encode(text);
+    if (bytes.length > maxClipboardLength) {
+      bytes = bytes.sublist(0, maxClipboardLength);
+    }
+    final b = ByteData(14)
+      ..setUint8(0, _msgSetClipboard)
+      ..setUint64(1, 0) // sequence: 0 asks for no ack
+      ..setUint8(9, paste ? 1 : 0)
+      ..setUint32(10, bytes.length);
+    return Uint8List(14 + bytes.length)
+      ..setAll(0, b.buffer.asUint8List())
+      ..setAll(14, bytes);
+  }
 
   /// Encodes `INJECT_KEYCODE` (14 bytes); [action] 0 = down, 1 = up.
   /// [metaState] is Android's `KeyEvent` meta state (e.g. shift `0x1`).
@@ -201,5 +233,61 @@ class ScrcpyVideoParser {
     }
     _pending = Uint8List.sublistView(data, offset);
     return items;
+  }
+}
+
+/// Incremental parser for the control socket's device messages; returns
+/// the text of each clipboard message (the server sends one whenever the
+/// device clipboard changes, and after [ScrcpyProtocol.copy]).
+class ScrcpyDeviceParser {
+  static const _msgClipboard = 0;
+  static const _msgAckClipboard = 1;
+  static const _msgUhidOutput = 2;
+
+  Uint8List _pending = Uint8List(0);
+
+  /// Set after an unknown message: later bytes cannot be framed.
+  bool _lost = false;
+
+  /// Feeds raw socket bytes; returns every complete clipboard text.
+  List<String> add(List<int> bytes) {
+    if (_lost) return const [];
+    final data =
+        (BytesBuilder(copy: false)
+              ..add(_pending)
+              ..add(bytes))
+            .takeBytes();
+    final view = ByteData.sublistView(data);
+    final texts = <String>[];
+    var offset = 0;
+    while (offset < data.length) {
+      final left = data.length - offset;
+      final size = switch (data[offset]) {
+        _msgClipboard when left >= 5 => 5 + view.getUint32(offset + 1),
+        _msgAckClipboard => 9,
+        _msgUhidOutput when left >= 5 => 5 + view.getUint16(offset + 3),
+        _msgClipboard || _msgUhidOutput => 0,
+        // A newer server's message: its size is unknown, so the rest of
+        // the stream cannot be framed.
+        _ => -1,
+      };
+      if (size < 0) {
+        _lost = true;
+        _pending = Uint8List(0);
+        return texts;
+      }
+      if (size == 0 || left < size) break;
+      if (data[offset] == _msgClipboard) {
+        texts.add(
+          utf8.decode(
+            data.sublist(offset + 5, offset + size),
+            allowMalformed: true,
+          ),
+        );
+      }
+      offset += size;
+    }
+    _pending = Uint8List.sublistView(data, offset);
+    return texts;
   }
 }

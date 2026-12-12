@@ -1,3 +1,5 @@
+import 'dart:async';
+
 /// Pointer phase of a touch sent to a device.
 enum TouchPhase {
   /// Finger down.
@@ -130,4 +132,36 @@ abstract interface class DeviceSession {
 
   /// Finishes the recording; returns the written file path.
   Future<String?> stopRecording();
+}
+
+/// Clipboard sharing for a [DeviceSession] whose device has one. Check
+/// with `session is DeviceClipboard`.
+///
+/// Holds the [clipboard] stream: an implementation reports each device copy
+/// with [reportCopy] and calls [closeClipboard] when it stops.
+mixin DeviceClipboard {
+  final _copies = StreamController<String>.broadcast();
+
+  /// Text the device copied. Android reports every copy; iOS only the ones
+  /// made through [copy].
+  Stream<String> get clipboard => _copies.stream;
+
+  /// Adds [text] to [clipboard]; for implementations.
+  void reportCopy(String text) {
+    if (!_copies.isClosed) _copies.add(text);
+  }
+
+  /// Ends [clipboard]; for implementations, when the session stops.
+  Future<void> closeClipboard() => _copies.close();
+
+  /// Copies the device's current selection, as its copy shortcut does; the
+  /// text arrives on [clipboard].
+  Future<void> copy();
+
+  /// Selects all text in the focused field, so [copy] takes all of it.
+  Future<void> selectAll();
+
+  /// Puts [text] on the device's clipboard and pastes it into the focused
+  /// field.
+  Future<void> paste(String text);
 }

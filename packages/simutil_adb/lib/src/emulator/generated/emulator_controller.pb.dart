@@ -21,6 +21,62 @@ export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 export 'emulator_controller.pbenum.dart';
 
+class ClipData extends $pb.GeneratedMessage {
+  factory ClipData({
+    $core.String? text,
+  }) {
+    final result = ClipData._();
+    if (text != null) result.text = text;
+    return result;
+  }
+
+  ClipData._();
+
+  factory ClipData.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ClipData()..mergeFromBuffer(data, registry);
+  factory ClipData.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ClipData()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ClipData',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'android.emulation.control'),
+      createEmptyInstance: ClipData.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'text')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ClipData clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ClipData copyWith(void Function(ClipData) updates) =>
+      super.copyWith((message) => updates(message as ClipData)) as ClipData;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ClipData() / ClipData.new instead')
+  static ClipData create() => ClipData._();
+  static $pb.GeneratedMessage $_createMessage() => ClipData._();
+  @$core.override
+  ClipData createEmptyInstance() => ClipData._();
+  @$core.pragma('dart2js:noInline')
+  static ClipData getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ClipData>(ClipData.$_createMessage);
+  static ClipData? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get text => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set text($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasText() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearText() => $_clearField(1);
+}
+
 class Touch extends $pb.GeneratedMessage {
   factory Touch({
     $core.int? x,

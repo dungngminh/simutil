@@ -1,6 +1,9 @@
+import 'package:bloc_signals_flutter/bloc_signals_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:simutil_app/src/settings/device_settings_cubit.dart';
+import 'package:simutil_app/src/settings/view_settings_cubit.dart';
 import 'package:simutil_app/src/stream/ios/ios_sim_session.dart';
 import 'package:simutil_app/src/stream/streams_state.dart';
 import 'package:simutil_app/src/ui/shared/stream_tile_body.dart';
@@ -44,26 +47,37 @@ void main() {
     session.quarterTurns.value = 1;
 
     await tester.pumpWidget(
-      Directionality(
-        textDirection: TextDirection.ltr,
-        child: Center(
-          child: StreamTileBody(
-            entry: StreamEntry(
-              device: const Device(
-                id: 'SIM-1',
-                name: 'iPhone',
-                os: DeviceOs.ios,
-                platform: 'iOS 27.0',
-                state: DeviceState.booted,
-                type: DeviceType.simulator,
+      // The body reads the frame settings.
+      MultiBlocSignalProvider(
+        providers: [
+          BlocSignalProvider<ViewSettingsCubit>(
+            create: (_) => ViewSettingsCubit(),
+          ),
+          BlocSignalProvider<DeviceSettingsCubit>(
+            create: (_) => DeviceSettingsCubit(),
+          ),
+        ],
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(
+            child: StreamTileBody(
+              entry: StreamEntry(
+                device: const Device(
+                  id: 'SIM-1',
+                  name: 'iPhone',
+                  os: DeviceOs.ios,
+                  platform: 'iOS 27.0',
+                  state: DeviceState.booted,
+                  type: DeviceType.simulator,
+                ),
+                status: session.status,
               ),
-              status: session.status,
+              session: session,
+              maxVideoHeight: 400,
+              showFrame: false,
+              placeholder: (_) => const SizedBox(),
+              banner: (_) => const SizedBox(),
             ),
-            session: session,
-            maxVideoHeight: 400,
-            showFrame: false,
-            placeholder: (_) => const SizedBox(),
-            banner: (_) => const SizedBox(),
           ),
         ),
       ),

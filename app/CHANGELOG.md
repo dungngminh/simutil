@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- iPhone Duo simulators (macOS): a hinge bar under the stream folds the
+  device (closed, half open, open, or any angle in between), and touches
+  reach both the inner and the outer screen. With the device frame on, the
+  Duo is shown in 3D, folding with the hinge, with its live screen on it;
+  click a screen to touch it. Agents can fold it too (`sim_fold`).
+- Apple Watch frames from a frame pack folder: choose the folder from a
+  watch's menu ("Apple Watch frames folder…"), then pick the frame colour
+  (band, finish) per watch.
+- Clipboard in streams: with a stream focused, Cmd+V (Ctrl+V on Windows and
+  Linux) pastes your computer's clipboard into the device, Cmd+A selects
+  all text in the focused field, and Cmd+C copies the device's selection to
+  your computer. Text copied on an Android device
+  or emulator lands on your computer's clipboard right away.
 - Rotate an iOS simulator, Android emulator or Android device left or
   right from the buttons on its stream. Apps that support the new
   orientation turn, and the stream turns with them; touches still land

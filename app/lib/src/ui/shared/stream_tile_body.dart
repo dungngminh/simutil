@@ -1,14 +1,20 @@
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:bloc_signals_flutter/bloc_signals_flutter.dart';
 import 'package:flutter/widgets.dart';
 import 'package:simutil_app/src/devices/device_form_factor.dart';
+import 'package:simutil_app/src/settings/device_settings_cubit.dart';
+import 'package:simutil_app/src/settings/view_settings_cubit.dart';
 import 'package:simutil_app/src/stream/ios/ios_device_session.dart';
 import 'package:simutil_app/src/stream/ios/ios_sim_session.dart';
 import 'package:simutil_app/src/stream/streams_state.dart';
 import 'package:simutil_app/src/ui/shared/apple_device_frame.dart';
 import 'package:simutil_app/src/ui/shared/device_frame.dart';
+import 'package:simutil_app/src/ui/shared/pack_device_frame.dart';
 import 'package:simutil_app/src/ui/shared/touch_surface.dart';
+import 'package:simutil_app/src/ui/streams/duo_3d_view.dart';
+import 'package:simutil_app/src/ui/streams/duo_hinge_bar.dart';
 import 'package:simutil_core/simutil_core.dart';
 
 /// The live screen of a tile, framed or bare; [placeholder] covers the
@@ -34,10 +40,23 @@ class StreamTileBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = this.session;
+    final framesDir = context.select<ViewSettingsCubit, String?>(
+      (c) => c.stateValue.framesDir,
+    );
+    final frameColor = context.select<DeviceSettingsCubit, String?>(
+      (c) => c.of(entry.device).frameColor,
+    );
     return switch (entry.status) {
       SessionLive(:final width, :final height, :final inputBlocked)
           when session != null =>
-        _live(session, width, height, inputBlocked),
+        _live(
+          session,
+          width,
+          height,
+          inputBlocked,
+          framesDir: framesDir,
+          frameColor: frameColor,
+        ),
       final status => placeholder(status),
     };
   }
@@ -46,13 +65,72 @@ class StreamTileBody extends StatelessWidget {
     DeviceSession session,
     int width,
     int height,
-    bool inputBlocked,
-  ) {
-    // Leave room for the banner so the video still fits.
+    bool inputBlocked, {
+    String? framesDir,
+    String? frameColor,
+  }) {
+    final duo = session is IosSimSession && session.isDuo;
+    // An iPhone Duo's frame is the device itself, in 3D.
+    if (duo && showFrame) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: _Duo3DBox(
+              session: session,
+              // The open device face on, as the native camera frames it.
+              // One shape at every angle: the lit screen flips back and
+              // forth while folding, and resizing then would jump.
+              aspect: 17 / 12.2,
+              maxHeight: max(0, this.maxVideoHeight - DuoHingeBar.height),
+            ),
+          ),
+          DuoHingeBar(session: session),
+        ],
+      );
+    }
+    // Leave room for the banner and hinge bar so the video still fits.
     final maxVideoHeight = max(
       0.0,
-      inputBlocked ? this.maxVideoHeight - 56 : this.maxVideoHeight,
+      this.maxVideoHeight -
+          (inputBlocked ? 56 : 0) -
+          (duo ? DuoHingeBar.height : 0),
     );
+    final screen = Size(width.toDouble(), height.toDouble());
+    final pack = session is IosSimSession && showFrame
+        ? framePack(framesDir)
+        : null;
+    final packFrame = pack?.match(
+      width: width,
+      height: height,
+      deviceName: entry.device.name,
+    );
+    Widget frame(double maxHeight) => switch (session) {
+      _ when pack != null && packFrame != null => PackDeviceFrame(
+        pack: pack,
+        frame: packFrame,
+        color: frameColor,
+        maxHeight: maxHeight,
+        child: TouchSurface(session: session),
+      ),
+      IosSimSession(:final chrome?) || IosDeviceSession(:final chrome?)
+          when showFrame && _fits(chrome.screen, screen) =>
+        AppleDeviceFrame(
+          chrome: chrome,
+          maxHeight: maxHeight,
+          onButton: session.press,
+          child: TouchSurface(session: session),
+        ),
+      _ => DeviceFrame(
+        formFactor: DeviceFormFactor.of(entry.device),
+        screenSize: screen,
+        maxHeight: maxHeight,
+        enabled: showFrame,
+        onButton: session.press,
+        child: TouchSurface(session: session),
+      ),
+    };
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -63,37 +141,18 @@ class StreamTileBody extends StatelessWidget {
               ? _Upright(
                   turns: session.quarterTurns,
                   maxHeight: maxVideoHeight,
-                  frame: (maxHeight) =>
-                      _frame(session, width, height, maxHeight),
+                  frame: frame,
                 )
-              : _frame(session, width, height, maxVideoHeight),
+              : frame(maxVideoHeight),
         ),
+        if (duo) DuoHingeBar(session: session),
       ],
     );
   }
 
-  Widget _frame(
-    DeviceSession session,
-    int width,
-    int height,
-    double maxHeight,
-  ) => switch (session) {
-    IosSimSession(:final chrome?) ||
-    IosDeviceSession(:final chrome?) when showFrame => AppleDeviceFrame(
-      chrome: chrome,
-      maxHeight: maxHeight,
-      onButton: session.press,
-      child: TouchSurface(session: session),
-    ),
-    _ => DeviceFrame(
-      formFactor: DeviceFormFactor.of(entry.device),
-      screenSize: Size(width.toDouble(), height.toDouble()),
-      maxHeight: maxHeight,
-      enabled: showFrame,
-      onButton: session.press,
-      child: TouchSurface(session: session),
-    ),
-  };
+  /// Whether a frame's [frame] screen has the [video]'s shape.
+  static bool _fits(Size frame, Size video) =>
+      (frame.aspectRatio - video.aspectRatio).abs() < 0.02;
 }
 
 /// A simulator's portrait [frame] turned by [turns] quarter turns, so a
@@ -132,5 +191,31 @@ class _Upright extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+/// The iPhone Duo 3D view in a box of the device's shape, fitting the
+/// width and [maxHeight] as the 2D frame does.
+class _Duo3DBox extends StatelessWidget {
+  const _Duo3DBox({
+    required this.session,
+    required this.aspect,
+    required this.maxHeight,
+  });
+
+  final IosSimSession session;
+  final double aspect;
+  final double maxHeight;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final height = min(maxHeight, box.maxWidth / aspect);
+      return SizedBox(
+        width: height * aspect,
+        height: height,
+        child: Duo3DView(session: session),
+      );
+    },
   );
 }
