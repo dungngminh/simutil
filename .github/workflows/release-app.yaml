@@ -68,10 +68,11 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -k ci "$KEYCHAIN"
           security list-keychains -d user -s "$KEYCHAIN"
           # --deep skips Mach-O files in Resources: sign the simulator
-          # camera injector first.
-          codesign --force --timestamp --options runtime \
-            --sign "$MACOS_SIGNING_IDENTITY" \
-            "$APP/Contents/Resources/libSimCameraInjector.dylib"
+          # binaries there first (camera injector, iPhone Duo HID bridge).
+          for bin in libSimCameraInjector.dylib simutil-duohid; do
+            codesign --force --timestamp --options runtime \
+              --sign "$MACOS_SIGNING_IDENTITY" "$APP/Contents/Resources/$bin"
+          done
           codesign --force --deep --timestamp --options runtime \
             --entitlements app/macos/Runner/Release.entitlements \
             --sign "$MACOS_SIGNING_IDENTITY" "$APP"
