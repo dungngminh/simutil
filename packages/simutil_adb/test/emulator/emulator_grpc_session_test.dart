@@ -24,6 +24,23 @@ class _FakeEmulator extends EmulatorControllerServiceBase {
   Stream<Image> streamScreenshot(ServiceCall call, ImageFormat request) =>
       const Stream.empty();
 
+  final clips = <String>[];
+
+  @override
+  Future<Empty> setClipboard(ServiceCall call, ClipData request) async {
+    clips.add(request.text);
+    return Empty();
+  }
+
+  /// Open like a real emulator's: a stream that ends at once races the
+  /// grpc server's handler.
+  @override
+  Stream<ClipData> streamClipboard(ServiceCall call, Empty request) =>
+      (StreamController<ClipData>()
+            ..add(ClipData(text: 'current'))
+            ..add(ClipData(text: 'copied')))
+          .stream;
+
   @override
   Future<Empty> streamInputEvent(
     ServiceCall call,
@@ -40,6 +57,8 @@ Image _display(int width, int height) => Image(
 
 void main() {
   late Server server;
+  late FakeCommandExec exec;
+  setUp(() => exec = FakeCommandExec((_, _) => FakeCommandExec.ok()));
 
   Future<EmulatorGrpcSession> sessionFor(_FakeEmulator emulator) async {
     server = Server.create(services: [emulator]);
@@ -49,7 +68,7 @@ void main() {
       serial: 'emulator-5554',
       endpoint: EmulatorEndpoint(port: server.port!),
       adbPath: 'adb',
-      exec: FakeCommandExec((_, _) => FakeCommandExec.ok()),
+      exec: exec,
     );
   }
 
@@ -87,4 +106,24 @@ void main() {
     ]);
     expect(emulator.calls, 1);
   });
+
+  test(
+    'clipboard: skips the state at subscribe, paste sets and pastes',
+    () async {
+      final emulator = _FakeEmulator((_) async => _display(1080, 2424));
+      final session = await sessionFor(emulator);
+      addTearDown(session.stop);
+
+      final copies = session.clipboard.toList();
+      await session.start();
+
+      await session.paste('hé');
+      expect(emulator.clips, ['hé']);
+      expect(exec.calls.single.arguments, [
+        '-s', 'emulator-5554', 'shell', 'input', 'keyevent', '279', //
+      ]);
+      await session.stop();
+      expect(await copies, ['copied']);
+    },
+  );
 }

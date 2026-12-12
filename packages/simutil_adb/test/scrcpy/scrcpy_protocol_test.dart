@@ -88,6 +88,36 @@ void main() {
     expect((items[1] as ScrcpyPacket).data, [1, 2, 3]);
     expect((items[2] as ScrcpyPacket).config, isFalse);
   });
+
+  test('set clipboard matches scrcpy serialize test layout', () {
+    expect(ScrcpyProtocol.setClipboard('hé', paste: true), [
+      9, ...List.filled(8, 0), 1, 0, 0, 0, 3, 0x68, 0xc3, 0xa9, //
+    ]);
+    expect(ScrcpyProtocol.copy(), [8, 1]);
+  });
+
+  test('device parser returns clipboard texts across chunks', () {
+    final bytes = [
+      1, ..._u64(7), // ack clipboard
+      2, 0, 1, ...[0, 2], 9, 9, // uhid output
+      0, ..._u32(3), 0x68, 0xc3, 0xa9, // clipboard "hé"
+      0, ..._u32(1), 0x61,
+    ];
+    final parser = ScrcpyDeviceParser();
+    expect(
+      [
+        for (var i = 0; i < bytes.length; i += 3)
+          ...parser.add(bytes.sublist(i, (i + 3).clamp(0, bytes.length))),
+      ],
+      ['hé', 'a'],
+    );
+  });
+
+  test('device parser stops at an unknown message', () {
+    final parser = ScrcpyDeviceParser();
+    expect(parser.add([0, ..._u32(1), 0x61, 99, 0, ..._u32(1), 0x62]), ['a']);
+    expect(parser.add([0, ..._u32(1), 0x63]), isEmpty);
+  });
 }
 
 List<int> _u32(int v) => (ByteData(4)..setUint32(0, v)).buffer.asUint8List();

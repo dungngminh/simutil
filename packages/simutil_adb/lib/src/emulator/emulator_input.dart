@@ -45,6 +45,18 @@ abstract final class EmulatorInput {
     ),
   );
 
+  /// Ctrl+[letter]: Control held while [letter] is pressed.
+  static List<InputEvent> withControl(String letter) => [
+    _key(KeyboardEvent_KeyEventType.keydown, 'Control'),
+    key(letter),
+    _key(KeyboardEvent_KeyEventType.keyup, 'Control'),
+  ];
+
+  static InputEvent _key(KeyboardEvent_KeyEventType type, String key) =>
+      InputEvent(
+        keyEvent: KeyboardEvent(eventType: type, key: key),
+      );
+
   /// Types [text]; the emulator drops characters outside printable ASCII.
   static InputEvent text(String text) =>
       InputEvent(keyEvent: KeyboardEvent(text: text));

@@ -497,6 +497,16 @@ private final class SimHID {
     }
   }
 
+  /// Presses Cmd+[letter] (Cmd+C copies, Cmd+V pastes); returns once sent.
+  func command(_ letter: Character) {
+    queue.sync { [self] in
+      guard let key, let (usage, _) = Self.usage(for: letter) else { return }
+      let keys: [UInt32] = [227, usage]  // left GUI (Cmd), then the letter
+      for k in keys { if let msg = key(k, 1) { send(msg) } }
+      for k in keys.reversed() { if let msg = key(k, 2) { send(msg) } }
+    }
+  }
+
   /// AppKit function-key characters (NSUpArrowFunctionKey…) and control
   /// characters for keys without a printable form.
   private static let special: [UInt32: UInt32] = [
@@ -1016,6 +1026,16 @@ final class SimStreamPlugin: NSObject, FlutterPlugin {
       let text = args["text"] as? String ?? ""
       DispatchQueue.global(qos: .userInitiated).async {
         hid.type(text)
+        DispatchQueue.main.async { result(nil) }
+      }
+    case "command":
+      guard let hid = sessions[udid]?.hid,
+        let letter = (args["key"] as? String)?.first
+      else {
+        return result(FlutterError(code: "command", message: "No input for \(udid)", details: nil))
+      }
+      DispatchQueue.global(qos: .userInitiated).async {
+        hid.command(letter)
         DispatchQueue.main.async { result(nil) }
       }
     case "press_element":

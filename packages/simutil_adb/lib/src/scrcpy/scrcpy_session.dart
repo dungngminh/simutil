@@ -14,8 +14,9 @@ import 'package:simutil_core/simutil_core.dart';
 ///
 /// Video is read on a worker isolate and fed to native decoders
 /// ([attachDecoder]) or exposed as H.264 access units on [video]; touches
-/// and keys go over the scrcpy control socket.
-abstract interface class ScrcpySession implements DeviceSession {
+/// keys and the clipboard go over the scrcpy control socket.
+abstract interface class ScrcpySession
+    implements DeviceSession, DeviceClipboard {
   /// Creates a session for adb [serial]; call [start] to connect.
   factory ScrcpySession({
     required String serial,
@@ -56,7 +57,7 @@ abstract interface class ScrcpySession implements DeviceSession {
   void requestKeyFrame();
 }
 
-class _ScrcpySession implements ScrcpySession {
+class _ScrcpySession with DeviceClipboard implements ScrcpySession {
   _ScrcpySession({
     required this.serial,
     required this.adbPath,
@@ -310,7 +311,12 @@ class _ScrcpySession implements ScrcpySession {
         await Socket.connect(InternetAddress.loopbackIPv4, _forwardPort!)
           ..setOption(SocketOption.tcpNoDelay, true);
     if (_stopped) return;
-    unawaited(_controlSocket!.drain<void>());
+    final deviceMessages = ScrcpyDeviceParser();
+    _controlSocket!.listen((bytes) {
+      for (final text in deviceMessages.add(bytes)) {
+        reportCopy(text);
+      }
+    }, onError: (Object _) {});
     if (turnScreenOff) _controlSocket!.add(ScrcpyProtocol.displayPower(false));
     _emitLive();
   }
@@ -386,6 +392,17 @@ class _ScrcpySession implements ScrcpySession {
     ..add(ScrcpyProtocol.keycode(1, keycode, metaState: metaState));
 
   @override
+  Future<void> copy() async => _controlSocket?.add(ScrcpyProtocol.copy());
+
+  @override
+  Future<void> selectAll() async =>
+      pressKey(ScrcpyProtocol.keyA, metaState: ScrcpyProtocol.metaCtrl);
+
+  @override
+  Future<void> paste(String text) async =>
+      _controlSocket?.add(ScrcpyProtocol.setClipboard(text, paste: true));
+
+  @override
   Future<void> repairInput() async {}
 
   @override
@@ -431,6 +448,7 @@ class _ScrcpySession implements ScrcpySession {
     _keyFrameTimer?.cancel();
     await _release();
     await _frames.close();
+    await closeClipboard();
     await _statusController.close();
   }
 

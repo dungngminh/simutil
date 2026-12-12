@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:simutil_adb/simutil_adb.dart';
 import 'package:simutil_app/src/stream/ios/ios_sim_session.dart';
@@ -26,12 +27,25 @@ final _keys = <LogicalKeyboardKey, (int, String, String)>{
 };
 
 /// Forwards a host key press to [session]: special keys as key codes,
-/// anything printable as text. Returns false for keys left to the app
-/// (shortcuts with Cmd / Ctrl / Alt, key-ups, modifiers alone).
-/// ponytail: no Ctrl/Cmd combos (copy, select all); add with meta states.
+/// anything printable as text, and the select all / copy / paste shortcuts
+/// (Cmd+A / C / V, Ctrl on Windows and Linux) as the device's own. Returns
+/// false for keys left to the app (other shortcuts, key-ups, modifiers
+/// alone).
 bool sendKeyToDevice(DeviceSession session, KeyEvent event) {
   if (event is KeyUpEvent) return false;
   final keyboard = HardwareKeyboard.instance;
+  if (session case final DeviceClipboard clipboard
+      when _isEditShortcut(event)) {
+    final key = event.logicalKey;
+    unawaited(
+      switch (key) {
+        LogicalKeyboardKey.keyA => clipboard.selectAll(),
+        LogicalKeyboardKey.keyC => clipboard.copy(),
+        _ => _pasteHostClipboard(clipboard),
+      }.catchError((Object e) => debugPrint('Shortcut ${key.keyLabel}: $e')),
+    );
+    return true;
+  }
   if (keyboard.isMetaPressed ||
       keyboard.isControlPressed ||
       keyboard.isAltPressed) {
@@ -60,4 +74,27 @@ String? _printable(String? character) {
   final c = character.codeUnitAt(0);
   if (c < 0x20 || c == 0x7f || (c >= 0xF700 && c <= 0xF8FF)) return null;
   return character;
+}
+
+/// Select all, copy and paste: Cmd+A / C / V on macOS, Ctrl elsewhere,
+/// with no other modifier.
+bool _isEditShortcut(KeyEvent event) {
+  if (!_editKeys.contains(event.logicalKey)) return false;
+  final keyboard = HardwareKeyboard.instance;
+  final mac = defaultTargetPlatform == TargetPlatform.macOS;
+  return (mac ? keyboard.isMetaPressed : keyboard.isControlPressed) &&
+      !(mac ? keyboard.isControlPressed : keyboard.isMetaPressed) &&
+      !keyboard.isAltPressed &&
+      !keyboard.isShiftPressed;
+}
+
+final _editKeys = {
+  LogicalKeyboardKey.keyA,
+  LogicalKeyboardKey.keyC,
+  LogicalKeyboardKey.keyV,
+};
+
+Future<void> _pasteHostClipboard(DeviceClipboard session) async {
+  final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+  if (text != null && text.isNotEmpty) await session.paste(text);
 }

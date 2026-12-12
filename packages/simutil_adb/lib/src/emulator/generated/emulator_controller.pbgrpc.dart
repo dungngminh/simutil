@@ -57,6 +57,22 @@ class EmulatorControllerClient extends $grpc.Client {
         options: options);
   }
 
+  $grpc.ResponseFuture<$1.Empty> setClipboard(
+    $0.ClipData request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$setClipboard, request, options: options);
+  }
+
+  $grpc.ResponseStream<$0.ClipData> streamClipboard(
+    $1.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createStreamingCall(
+        _$streamClipboard, $async.Stream.fromIterable([request]),
+        options: options);
+  }
+
   // method descriptors
 
   static final _$streamInputEvent = $grpc.ClientMethod<$0.InputEvent, $1.Empty>(
@@ -72,6 +88,14 @@ class EmulatorControllerClient extends $grpc.Client {
           '/android.emulation.control.EmulatorController/streamScreenshot',
           ($0.ImageFormat value) => value.writeToBuffer(),
           $0.Image.fromBuffer);
+  static final _$setClipboard = $grpc.ClientMethod<$0.ClipData, $1.Empty>(
+      '/android.emulation.control.EmulatorController/setClipboard',
+      ($0.ClipData value) => value.writeToBuffer(),
+      $1.Empty.fromBuffer);
+  static final _$streamClipboard = $grpc.ClientMethod<$1.Empty, $0.ClipData>(
+      '/android.emulation.control.EmulatorController/streamClipboard',
+      ($1.Empty value) => value.writeToBuffer(),
+      $0.ClipData.fromBuffer);
 }
 
 @$pb.GrpcServiceName('android.emulation.control.EmulatorController')
@@ -100,6 +124,20 @@ abstract class EmulatorControllerServiceBase extends $grpc.Service {
         true,
         ($core.List<$core.int> value) => $0.ImageFormat.fromBuffer(value),
         ($0.Image value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ClipData, $1.Empty>(
+        'setClipboard',
+        setClipboard_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.ClipData.fromBuffer(value),
+        ($1.Empty value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$1.Empty, $0.ClipData>(
+        'streamClipboard',
+        streamClipboard_Pre,
+        false,
+        true,
+        ($core.List<$core.int> value) => $1.Empty.fromBuffer(value),
+        ($0.ClipData value) => value.writeToBuffer()));
   }
 
   $async.Future<$1.Empty> streamInputEvent(
@@ -120,4 +158,20 @@ abstract class EmulatorControllerServiceBase extends $grpc.Service {
 
   $async.Stream<$0.Image> streamScreenshot(
       $grpc.ServiceCall call, $0.ImageFormat request);
+
+  $async.Future<$1.Empty> setClipboard_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.ClipData> $request) async {
+    return setClipboard($call, await $request);
+  }
+
+  $async.Future<$1.Empty> setClipboard(
+      $grpc.ServiceCall call, $0.ClipData request);
+
+  $async.Stream<$0.ClipData> streamClipboard_Pre(
+      $grpc.ServiceCall $call, $async.Future<$1.Empty> $request) async* {
+    yield* streamClipboard($call, await $request);
+  }
+
+  $async.Stream<$0.ClipData> streamClipboard(
+      $grpc.ServiceCall call, $1.Empty request);
 }

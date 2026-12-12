@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Apple Watch frames from a frame pack folder: choose the folder from a
   watch's menu ("Apple Watch frames folder…"), then pick the frame colour
   (band, finish) per watch.
+- Clipboard in streams: with a stream focused, Cmd+V (Ctrl+V on Windows and
+  Linux) pastes your computer's clipboard into the device, Cmd+A selects
+  all text in the focused field, and Cmd+C copies the device's selection to
+  your computer. Text copied on an Android device
+  or emulator lands on your computer's clipboard right away.
 
 ## [0.6.1] - 2026-11-21
 

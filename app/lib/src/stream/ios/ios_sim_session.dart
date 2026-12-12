@@ -12,7 +12,7 @@ import 'package:simutil_app/src/stream/ios/sim_camera.dart';
 /// [DeviceSession] for a booted iOS simulator, backed by the native
 /// `SimStreamPlugin` (macOS): the framebuffer is a Flutter texture and input
 /// goes through SimulatorKit's HID client.
-class IosSimSession implements DeviceSession {
+class IosSimSession with DeviceClipboard implements DeviceSession {
   /// Creates a session for simulator [udid]; call [start] to connect.
   IosSimSession(this.udid, {required CommandExec exec})
     : _exec = exec,
@@ -243,6 +243,47 @@ class IosSimSession implements DeviceSession {
 
   Future<void> _typing = Future.value();
 
+  /// Presses Cmd+C, then reads the pasteboard once the app had time to
+  /// write it.
+  /// ponytail: fixed wait; iOS has no pasteboard-change hook to wait on.
+  @override
+  Future<void> copy() async {
+    await _command('c');
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final result = await _exec.run(
+      'xcrun',
+      arguments: ['simctl', 'pbpaste', udid],
+      timeout: const Duration(seconds: 10),
+    );
+    if (result.success) reportCopy(result.stdout);
+  }
+
+  @override
+  Future<void> selectAll() => _command('a');
+
+  /// `simctl pbcopy` reads stdin: the shell pipes [text] in as an argument,
+  /// never as script. Without a UTF-8 locale (an app opened from Finder has
+  /// none) pbcopy garbles anything outside ASCII.
+  @override
+  Future<void> paste(String text) async {
+    final result = await _exec.run(
+      '/bin/sh',
+      arguments: [
+        '-c',
+        r'printf %s "$1" | LC_ALL=en_US.UTF-8 xcrun simctl pbcopy "$2"',
+        'sh',
+        text,
+        udid,
+      ],
+      timeout: const Duration(seconds: 10),
+    );
+    if (!result.success) throw StateError(result.stderr.trim());
+    await _command('v');
+  }
+
+  Future<void> _command(String key) =>
+      _channel.invokeMethod<void>('command', {'udid': udid, 'key': key});
+
   /// The frontmost app's accessibility elements, frames normalized 0..1.
   Future<List<UiElement>> accessibilityElements() async {
     final raw =
@@ -303,6 +344,7 @@ class IosSimSession implements DeviceSession {
     await _channel.invokeMethod<void>('stop', {'udid': udid});
     // Closing the stream turns the simulator's camera (and webcam) off too.
     await SimCamera.stop(udid);
+    await closeClipboard();
     await _statusController.close();
     hinge.dispose();
   }

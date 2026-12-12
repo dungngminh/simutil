@@ -27,6 +27,12 @@ service EmulatorController {
     rpc streamInputEvent(stream InputEvent) returns (google.protobuf.Empty) {}
     rpc getScreenshot(ImageFormat) returns (Image) {}
     rpc streamScreenshot(ImageFormat) returns (stream Image) {}
+    rpc setClipboard(ClipData) returns (google.protobuf.Empty) {}
+    rpc streamClipboard(google.protobuf.Empty) returns (stream ClipData) {}
+}
+
+message ClipData {
+    string text = 1;
 }
 
 message Touch {
