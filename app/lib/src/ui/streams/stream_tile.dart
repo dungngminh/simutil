@@ -11,6 +11,7 @@ import 'package:simutil_app/src/recording/grid_recorder.dart';
 import 'package:simutil_app/src/recording/saved_recordings.dart';
 import 'package:simutil_app/src/recording/screenshot.dart';
 import 'package:simutil_app/src/stream/device_keyboard.dart';
+import 'package:simutil_app/src/stream/device_rotation.dart';
 import 'package:simutil_app/src/stream/ios/ios_device_session.dart';
 import 'package:simutil_app/src/ui/recording_toast.dart';
 import 'package:simutil_app/src/ui/shared/device_recording.dart';
@@ -338,6 +339,17 @@ List<TileAction> _tileActions(
         active: typing,
         onPressed: live ? onKeyboard : null,
       ),
+    if (session != null && canRotate(session))
+      for (final (direction, icon, label) in const [
+        (RotateDirection.left, LucideIcons.rotateCcw, 'Rotate left'),
+        (RotateDirection.right, LucideIcons.rotateCw, 'Rotate right'),
+      ])
+        TileAction(
+          icon: icon,
+          label: label,
+          priority: 2,
+          onPressed: live ? () => _rotate(context, session, direction) : null,
+        ),
     TileAction(
       icon: LucideIcons.camera,
       label: 'Screenshot',
@@ -458,6 +470,29 @@ Future<void> _screenshot(BuildContext context, Device device) async {
     showNotice(
       context,
       'Screenshot failed',
+      subtitle: '$e',
+      tone: NoticeTone.error,
+    );
+  }
+}
+
+Future<void> _rotate(
+  BuildContext context,
+  DeviceSession session,
+  RotateDirection direction,
+) async {
+  try {
+    await rotateDevice(
+      session,
+      direction,
+      exec: getIt<CommandExec>(),
+      adbPath: getIt<AndroidDeviceService>().adbPath,
+    );
+  } catch (e) {
+    if (!context.mounted) return;
+    showNotice(
+      context,
+      'Rotate failed',
       subtitle: '$e',
       tone: NoticeTone.error,
     );

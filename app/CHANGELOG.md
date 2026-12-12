@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Rotate an iOS simulator, Android emulator or Android device left or
+  right from the buttons on its stream. Apps that support the new
+  orientation turn, and the stream turns with them; touches still land
+  where you click. Agents can rotate a device too.
+
 ## [0.6.1] - 2026-11-21
 
 ### Fixed
