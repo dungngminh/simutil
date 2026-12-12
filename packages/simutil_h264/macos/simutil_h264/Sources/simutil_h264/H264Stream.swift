@@ -138,10 +138,7 @@ final class H264Stream: NSObject {
         sliceBytes += 4 + range.count
       }
     }
-    if needKey {
-      if !Self.isKeyFrame(data) { return false }
-      needKey = false
-    }
+    if needKey && !Self.isKeyFrame(data) { return false }
     if broken {
       invalidate()
       broken = false
@@ -149,7 +146,19 @@ final class H264Stream: NSObject {
     if session == nil { createSession() }
     guard let session, let format, slices > 0,
       let sample = Self.sample(data, nals: nals, size: sliceBytes, format: format)
-    else { return false }
+    else {
+      if needKey {
+        // The recovery frame could not be decoded (no session): keep
+        // skipping deltas and have the caller ask for another one.
+        lock.lock()
+        failed = true
+        lock.unlock()
+      }
+      return false
+    }
+    // Cleared only once a key frame reaches the decoder; if it fails there,
+    // markFailed starts over.
+    needKey = false
     // Synchronous decode: the output may run before this returns, also on
     // an error that the return value reports again.
     var output = false
