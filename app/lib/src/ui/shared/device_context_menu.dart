@@ -32,6 +32,11 @@ Future<List<({String id, String name})>>? _hostWebcams;
 /// meanwhile. Slower answers fill [_last] for the next open.
 const _menuBudget = Duration(milliseconds: 250);
 
+/// Cache key for [device] in [_last], [_revisions] and [_reads]: a
+/// running emulator's id is its serial, which the next emulator to boot
+/// may get, so its AVD name is part of the key.
+String _key(Device device) => '${device.id}\u0000${device.name}';
+
 /// Last answers per device (webcams under `''`), shown while a fresh one
 /// is still loading.
 final _last = (
@@ -84,16 +89,16 @@ Future<T> _read<T>(
 
 Future<_SimCameraState> _readSimCamera(Device device) => _read(
   'simCamera',
-  device.id,
+  _key(device),
   () => _simCameraState(device),
-  (value) => _last.simCamera[device.id] = value,
+  (value) => _last.simCamera[_key(device)] = value,
 );
 
 Future<bool?> _readDark(Device device) => _read(
   'dark',
-  device.id,
+  _key(device),
   () => getIt<DeviceAppearance>().isDark(device),
-  (value) => _last.dark[device.id] = value,
+  (value) => _last.dark[_key(device)] = value,
 );
 
 /// After a successful change on [deviceId]: older reads are dropped, and
@@ -137,16 +142,16 @@ Future<List<({String id, String name})>> _quickWebcams() =>
 Future<_SimCameraState?> _quickSimCamera(Device device) =>
     _quick<_SimCameraState?>(
       _readSimCamera(device),
-      _last.simCamera[device.id],
+      _last.simCamera[_key(device)],
       (_) {},
-      known: _last.simCamera.containsKey(device.id),
+      known: _last.simCamera.containsKey(_key(device)),
     );
 
 Future<bool?> _quickDark(Device device) => _quick(
   _readDark(device),
-  _last.dark[device.id],
+  _last.dark[_key(device)],
   (_) {},
-  known: _last.dark.containsKey(device.id),
+  known: _last.dark.containsKey(_key(device)),
 );
 
 /// When each device's menu state was last prefetched.
@@ -337,7 +342,7 @@ native.MenuItem _darkModeItem(BuildContext context, Device device, bool dark) {
   return menuCheck('Dark mode', dark, () async {
     try {
       await getIt<DeviceAppearance>().setDark(device, dark: !dark);
-      _changed(device.id, forget: () => _last.dark[device.id] = !dark);
+      _changed(_key(device), forget: () => _last.dark[_key(device)] = !dark);
     } catch (e) {
       devices.notify('$e', error: true);
     }
@@ -449,7 +454,10 @@ List<native.MenuItem> _simCameraItems(
     try {
       await action();
       // The next menu reads the camera afresh.
-      _changed(device.id, forget: () => _last.simCamera.remove(device.id));
+      _changed(
+        _key(device),
+        forget: () => _last.simCamera.remove(_key(device)),
+      );
       devices.notify(done);
     } on Object catch (e) {
       final message = e is StateError ? e.message : '$e';
