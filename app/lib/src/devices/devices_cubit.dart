@@ -313,9 +313,12 @@ class DevicesCubit extends CubitSignal<DevicesState> {
   /// Lists ([_reload] slots) whose last load failed.
   final _failedLists = <int>{};
 
-  /// Loads one list for [_reload]. A single failed load (a slow simctl or
-  /// adb restart) keeps [previous]: an empty list would read as every
-  /// device gone, and open streams would close. Failing again empties it.
+  /// Loads one list for [_reload]. A single failed load (one that throws, or
+  /// a simctl hanging past [_loadTimeout]) keeps [previous]: an empty list
+  /// would read as every device gone, and open streams would close. Failing
+  /// again empties it.
+  /// ponytail: the device services answer a tool's non-zero exit with an
+  /// empty list, which looks the same as no devices and is not caught here.
   Future<List<Device>> _reloadList(
     int slot,
     Future<List<Device>> Function() loader,
