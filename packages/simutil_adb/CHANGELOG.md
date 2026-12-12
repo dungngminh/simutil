@@ -1,17 +1,7 @@
 # Changelog
 
-## 1.6.0
+## 1.6.1
 
-- `ScrcpySession` and `EmulatorGrpcSession` mix in `DeviceClipboard`:
-  `paste` sets the device clipboard and pastes it, `copy` presses the copy
-  key, `selectAll` presses Ctrl+A, and `clipboard` reports every text the device copies (scrcpy
-  `SET_CLIPBOARD` / `GET_CLIPBOARD` and clipboard device messages; the
-  emulator's `setClipboard` / `streamClipboard`).
-- `EmulatorInput.withControl` for Ctrl shortcuts.
-- `ScrcpyProtocol.text` and `setClipboard` cut text over the byte limit at
-  a character boundary instead of mid UTF-8 sequence.
-- `ScrcpyProtocol.setClipboard` / `copy` and `ScrcpyDeviceParser` for the
-  control socket's device messages.
 - `EmulatorGrpcSession.stopRecording` throws a `StateError` when the
   emulator does not confirm `screenrecord stop` (adb fails, times out or
   answers `KO`), and keeps the recording active so the caller can retry;
@@ -28,6 +18,19 @@
 - `ScrcpySession.stop()` during `start()` waits (up to 3 s) until the
   start has released the `adb forward` and server process it was still
   creating, so nothing outlives `stop()`; it returned before that.
+
+## 1.6.0
+
+- `ScrcpySession` and `EmulatorGrpcSession` mix in `DeviceClipboard`:
+  `paste` sets the device clipboard and pastes it, `copy` presses the copy
+  key, `selectAll` presses Ctrl+A, and `clipboard` reports every text the device copies (scrcpy
+  `SET_CLIPBOARD` / `GET_CLIPBOARD` and clipboard device messages; the
+  emulator's `setClipboard` / `streamClipboard`).
+- `EmulatorInput.withControl` for Ctrl shortcuts.
+- `ScrcpyProtocol.text` and `setClipboard` cut text over the byte limit at
+  a character boundary instead of mid UTF-8 sequence.
+- `ScrcpyProtocol.setClipboard` / `copy` and `ScrcpyDeviceParser` for the
+  control socket's device messages.
 
 ## 1.5.0
 
