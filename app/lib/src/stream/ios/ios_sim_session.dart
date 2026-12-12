@@ -45,6 +45,13 @@ class IosSimSession implements DeviceSession {
   /// Apple's device frame, when Xcode has one for this device type.
   AppleChrome? chrome;
 
+  /// Whether this simulator is an iPhone Duo (two screens and a hinge).
+  bool isDuo = false;
+
+  /// An iPhone Duo's hinge angle in degrees, 0 closed .. 180 flat; the
+  /// stream follows the panel SpringBoard lights.
+  final hinge = ValueNotifier<double>(180);
+
   static void _ensureHandler() {
     if (_handlerSet) return;
     _handlerSet = true;
@@ -98,6 +105,10 @@ class IosSimSession implements DeviceSession {
         'udid': udid,
       }))!;
       textureId = result['textureId']! as int;
+      isDuo = result['duo'] == true;
+      // A Duo's input goes through its own HID bridge, not the legacy path.
+      if (isDuo) _inputBlocked = false;
+      if (result['hinge'] case final num angle) hinge.value = angle.toDouble();
       setFrameCounter(this, _framesShown);
       chrome ??= await AppleChrome.load(
         _channel,
@@ -118,6 +129,7 @@ class IosSimSession implements DeviceSession {
   /// Re-reads the Device Hub flag, which Xcode can set after [start], and
   /// re-emits [SessionLive] when it changed. Returns whether input is blocked.
   Future<bool> refreshInputBlocked() async {
+    if (isDuo) return false;
     final blocked = await _isInputShadowed();
     if (blocked != _inputBlocked) {
       _inputBlocked = blocked;
@@ -170,6 +182,46 @@ class IosSimSession implements DeviceSession {
       'phase': phase.name,
       'x': x.clamp(0.0, 1.0),
       'y': y.clamp(0.0, 1.0),
+    });
+  }
+
+  /// Opens the iPhone Duo 3D view drawn at [width] x [height] pixels;
+  /// returns its texture id. Throws a [PlatformException] when this Xcode
+  /// has no model of the device.
+  Future<int> open3d(int width, int height) async =>
+      (await _channel.invokeMethod<int>('duo3d_open', {
+        'udid': udid,
+        'width': width,
+        'height': height,
+      }))!;
+
+  void resize3d(int width, int height) => _channel.invokeMethod<void>(
+    'duo3d_size',
+    {'udid': udid, 'width': width, 'height': height},
+  );
+
+  /// A pointer on the 3D view at ([x], [y]) normalized to it; true when it
+  /// is on a screen (a down there starts a touch).
+  Future<bool> touch3d(TouchPhase phase, double x, double y) async =>
+      await _channel.invokeMethod<bool>('duo3d_touch', {
+        'udid': udid,
+        'phase': phase.name,
+        'x': x,
+        'y': y,
+      }) ??
+      false;
+
+  Future<void> close3d() =>
+      _channel.invokeMethod<void>('duo3d_close', {'udid': udid});
+
+  /// Folds an iPhone Duo to [angle] degrees (clamped to 0..180); the
+  /// simulator sweeps there, swapping screens at about 85°.
+  Future<void> setHinge(double angle) async {
+    if (!isDuo) throw StateError('$udid is not an iPhone Duo');
+    hinge.value = angle.clamp(0.0, 180.0);
+    await _channel.invokeMethod<void>('hinge', {
+      'udid': udid,
+      'angle': hinge.value,
     });
   }
 
@@ -252,5 +304,6 @@ class IosSimSession implements DeviceSession {
     // Closing the stream turns the simulator's camera (and webcam) off too.
     await SimCamera.stop(udid);
     await _statusController.close();
+    hinge.dispose();
   }
 }

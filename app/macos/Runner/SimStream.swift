@@ -5,6 +5,7 @@
 // HIDInjector.swift, SimFrameworks.swift, PixelBufferUtils.swift and
 // FramebufferSurfaceSelector.swift, trimmed to capture + touch + buttons.
 
+import Accelerate
 import Cocoa
 import CoreVideo
 import FlutterMacOS
@@ -12,7 +13,7 @@ import IOSurface
 
 // MARK: - Private frameworks
 
-private enum SimFrameworks {
+enum SimFrameworks {
   static let developerDir: String = {
     let fallback = "/Applications/Xcode.app/Contents/Developer"
     let pipe = Pipe()
@@ -106,14 +107,15 @@ private enum SimFrameworks {
 // MARK: - Capture
 
 /// Captures one simulator's framebuffer into a Flutter texture.
-private final class SimCapture: NSObject, FlutterTexture {
+final class SimCapture: NSObject, FlutterTexture {
   private let queue = DispatchQueue(label: "simutil.sim-capture", qos: .userInteractive)
   private let lock = NSLock()
   private var latest: CVPixelBuffer?
   private var pool: CVPixelBufferPool?
   private var poolSize = (0, 0)
   private var descriptors: [(NSObject, UUID)] = []
-  private var lastSeed: UInt32?
+  /// Surface id, seed and rotation of the last frame copied.
+  private var lastFrame: (UInt32, UInt32, Int)?
   private var expectedSize: CGSize?
   private var io: NSObject?
   private var rewireTimer: DispatchSourceTimer?
@@ -131,12 +133,48 @@ private final class SimCapture: NSObject, FlutterTexture {
 
   var onFrame: (() -> Void)?
   var onSize: ((Int, Int) -> Void)?
+  /// A second frame listener (the iPhone Duo 3D view); set with
+  /// [setOnFrame3D].
+  private var onFrame3D: (() -> Void)?
+
+  func setOnFrame3D(_ callback: (() -> Void)?) {
+    queue.async { self.onFrame3D = callback }
+  }
+
+  /// Set before [start] for an iPhone Duo: the capture then follows the lit
+  /// panel and turns it upright.
+  var duo: DuoBridge?
+  private var panelValue: DuoPanel?
+  /// Panels whose surface changed last, newest first (capture queue).
+  private var recent: [DuoPanel] = []
+  private var seeds: [UInt32: UInt32] = [:]
+
+  /// The Duo panel shown and its clockwise quarter turns.
+  var shownPanel: (DuoPanel, Int)? {
+    lock.lock()
+    defer { lock.unlock() }
+    return panelValue.map { ($0, duo?.quarterTurns($0) ?? 0) }
+  }
+
+  /// Pixel size of the last frame (after rotation).
+  var size: (Int, Int)? {
+    lock.lock()
+    defer { lock.unlock() }
+    return latest.map { (CVPixelBufferGetWidth($0), CVPixelBufferGetHeight($0)) }
+  }
 
   func start(device: NSObject) throws {
     expectedSize = SimFrameworks.mainScreenSize(device)
     guard let io = device.perform(NSSelectorFromString("io"))?.takeUnretainedValue() as? NSObject
     else { throw SimStreamError("Simulator IO is unavailable") }
     self.io = io
+    duo?.onRotate = { [weak self] in
+      self?.queue.async { self?.capture() }
+    }
+    if duo != nil {
+      // In case the helper never reports a rotation (see knowsRotation).
+      queue.asyncAfter(deadline: .now() + 2.1) { [weak self] in self?.capture() }
+    }
     try queue.sync { try wire() }
     let timer = DispatchSource.makeTimerSource(queue: queue)
     timer.schedule(deadline: .now() + 1, repeating: 1)
@@ -195,6 +233,7 @@ private final class SimCapture: NSObject, FlutterTexture {
       guard let obj = desc.perform(surfSel)?.takeUnretainedValue() else { return nil }
       return unsafeBitCast(obj, to: IOSurface.self)
     }.filter { IOSurfaceGetWidth($0) > 0 && IOSurfaceGetHeight($0) > 0 }
+    if duo != nil { return duoSurface(surfaces) }
     if let expected = expectedSize {
       let w = Int(expected.width.rounded()), h = Int(expected.height.rounded())
       if let match = surfaces.first(where: {
@@ -207,16 +246,48 @@ private final class SimCapture: NSObject, FlutterTexture {
     return surfaces.max { IOSurfaceGetWidth($0) * IOSurfaceGetHeight($0) < IOSurfaceGetWidth($1) * IOSurfaceGetHeight($1) }
   }
 
+  /// The lit Duo panel; when both look lit (or dark), the one that changed
+  /// last, then the one already shown.
+  private func duoSurface(_ surfaces: [IOSurface]) -> IOSurface? {
+    var panels: [DuoPanel: IOSurface] = [:]
+    for surface in surfaces {
+      guard let panel = DuoPanel.of(surface) else { continue }
+      panels[panel] = surface
+      let id = IOSurfaceGetID(surface), seed = IOSurfaceGetSeed(surface)
+      if seeds[id] != seed {
+        seeds[id] = seed
+        recent.removeAll { $0 == panel }
+        recent.insert(panel, at: 0)
+      }
+    }
+    let lit = panels.filter { SimDuo.isLit($0.value) }.keys
+    lock.lock()
+    let shown = panelValue
+    lock.unlock()
+    let order = recent + [shown, .outer].compactMap { $0 }
+    let panel =
+      lit.count == 1 ? lit.first! : order.first { panels[$0] != nil && (lit.isEmpty || lit.contains($0)) }
+    guard let panel else { return nil }
+    lock.lock()
+    panelValue = panel
+    lock.unlock()
+    return panels[panel]
+  }
+
   private func capture() {
     guard let surface = currentSurface() else { return }
-    let seed = IOSurfaceGetSeed(surface)
-    if seed == lastSeed { return }
-    lastSeed = seed
+    // A Duo panel drawn before its rotation is known would show sideways
+    // in the wrong frame for a moment.
+    if let duo, let panel = shownPanel?.0, !duo.knowsRotation(panel) { return }
+    let turns = shownPanel?.1 ?? 0
+    let key = (IOSurfaceGetID(surface), IOSurfaceGetSeed(surface), turns)
+    if let lastFrame, lastFrame == key { return }
+    lastFrame = key
 
     var wrapped: Unmanaged<CVPixelBuffer>?
     guard CVPixelBufferCreateWithIOSurface(kCFAllocatorDefault, surface, nil, &wrapped)
       == kCVReturnSuccess, let source = wrapped?.takeRetainedValue(),
-      let copy = copyBuffer(source)
+      let copy = copyBuffer(source, quarterTurns: turns)
     else { return }
 
     let size = (CVPixelBufferGetWidth(copy), CVPixelBufferGetHeight(copy))
@@ -228,12 +299,14 @@ private final class SimCapture: NSObject, FlutterTexture {
     frames += 1
     if sizeChanged { onSize?(size.0, size.1) }
     onFrame?()
+    onFrame3D?()
   }
 
   /// The source surface is recycled by the simulator, so deep-copy it into
   /// a pooled BGRA buffer Flutter can hold on to.
-  private func copyBuffer(_ source: CVPixelBuffer) -> CVPixelBuffer? {
-    let w = CVPixelBufferGetWidth(source), h = CVPixelBufferGetHeight(source)
+  private func copyBuffer(_ source: CVPixelBuffer, quarterTurns: Int = 0) -> CVPixelBuffer? {
+    let sw = CVPixelBufferGetWidth(source), sh = CVPixelBufferGetHeight(source)
+    let (w, h) = quarterTurns & 1 == 1 ? (sh, sw) : (sw, sh)
     if pool == nil || poolSize != (w, h) {
       let attrs: [String: Any] = [
         kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
@@ -260,7 +333,17 @@ private final class SimCapture: NSObject, FlutterTexture {
     else { return nil }
     let srcStride = CVPixelBufferGetBytesPerRow(source)
     let dstStride = CVPixelBufferGetBytesPerRow(dst)
-    if srcStride == dstStride {
+    if quarterTurns & 3 != 0 {
+      var from = vImage_Buffer(
+        data: src, height: vImagePixelCount(sh), width: vImagePixelCount(sw), rowBytes: srcStride)
+      var to = vImage_Buffer(
+        data: dstAddr, height: vImagePixelCount(h), width: vImagePixelCount(w), rowBytes: dstStride)
+      // vImage counts counter-clockwise turns.
+      var black: [UInt8] = [0, 0, 0, 255]
+      let ccw = UInt8((4 - quarterTurns & 3) & 3)
+      guard vImageRotate90_ARGB8888(&from, &to, ccw, &black, vImage_Flags(kvImageNoFlags)) == kvImageNoError
+      else { return nil }
+    } else if srcStride == dstStride {
       memcpy(dstAddr, src, srcStride * h)
     } else {
       let rowBytes = min(srcStride, dstStride)
@@ -269,6 +352,13 @@ private final class SimCapture: NSObject, FlutterTexture {
       }
     }
     return dst
+  }
+
+  /// The last frame, for the iPhone Duo 3D view.
+  var latestBuffer: CVPixelBuffer? {
+    lock.lock()
+    defer { lock.unlock() }
+    return latest
   }
 
   func copyPixelBuffer() -> Unmanaged<CVPixelBuffer>? {
@@ -289,6 +379,7 @@ private final class SimCapture: NSObject, FlutterTexture {
       unregister()
       onFrame = nil
       onSize = nil
+      onFrame3D = nil
       io = nil
     }
   }
@@ -832,12 +923,16 @@ struct SimStreamError: LocalizedError {
 /// `simutil/ios_stream` channel: start(udid) → {textureId, width, height},
 /// chrome(udid, model?) → device frame (of a hardware model when given),
 /// stop(udid), touch(udid, phase, x, y), press(udid, button),
+/// hinge(udid, angle) on an iPhone Duo (start then also returns duo, hinge),
 /// frames(udid) → frames shown.
 /// Size changes (rotation) are pushed back as `size` calls.
 final class SimStreamPlugin: NSObject, FlutterPlugin {
   private let textures: FlutterTextureRegistry
   private let channel: FlutterMethodChannel
-  private var sessions: [String: (capture: SimCapture, hid: SimHID?, textureId: Int64)] = [:]
+  private var sessions:
+    [String: (capture: SimCapture, hid: SimHID?, duo: DuoBridge?, textureId: Int64)] = [:]
+
+  private var views3d: [String: (view: Duo3D, textureId: Int64)] = [:]
 
   init(textures: FlutterTextureRegistry, channel: FlutterMethodChannel) {
     self.textures = textures
@@ -865,9 +960,42 @@ final class SimStreamPlugin: NSObject, FlutterPlugin {
       stop(udid: udid)
       result(nil)
     case "touch":
-      sessions[udid]?.hid?.touch(
-        phase: args["phase"] as? String ?? "up",
-        x: args["x"] as? Double ?? 0, y: args["y"] as? Double ?? 0)
+      let phase = args["phase"] as? String ?? "up"
+      let x = args["x"] as? Double ?? 0, y = args["y"] as? Double ?? 0
+      if let session = sessions[udid], let duo = session.duo {
+        if let (panel, turns) = session.capture.shownPanel {
+          let p = SimDuo.panelPoint(x: x, y: y, quarterTurns: turns)
+          duo.touch(panel, phase: phase, x: p.0, y: p.1)
+        }
+      } else {
+        sessions[udid]?.hid?.touch(phase: phase, x: x, y: y)
+      }
+      result(nil)
+    case "duo3d_open":
+      do {
+        result(try open3d(udid: udid, width: args["width"] as? Int ?? 0, height: args["height"] as? Int ?? 0))
+      } catch {
+        result(FlutterError(code: "duo3d", message: error.localizedDescription, details: nil))
+      }
+    case "duo3d_size":
+      views3d[udid]?.view.resize(width: args["width"] as? Int ?? 0, height: args["height"] as? Int ?? 0)
+      result(nil)
+    case "duo3d_touch":
+      result(
+        views3d[udid]?.view.touch(
+          phase: args["phase"] as? String ?? "up",
+          x: args["x"] as? Double ?? 0, y: args["y"] as? Double ?? 0) ?? false)
+    case "duo3d_close":
+      close3d(udid: udid)
+      result(nil)
+    case "hinge":
+      // Sweeps from the shown panel's pose the first time: open when the
+      // inner panel is lit, closed otherwise.
+      guard let session = sessions[udid], let duo = session.duo else {
+        return result(FlutterError(code: "hinge", message: "Not an iPhone Duo", details: nil))
+      }
+      let open = session.capture.shownPanel?.0 == .inner
+      duo.hinge(to: args["angle"] as? Double ?? 180, from: open ? 180 : 0)
       result(nil)
     case "chrome":
       // A real device's frame comes from the simulator type of its model.
@@ -947,19 +1075,68 @@ final class SimStreamPlugin: NSObject, FlutterPlugin {
       }
     }
     do {
+      if DuoPanel.isDuo(device) { capture.duo = try DuoBridge(udid: udid) }
       try capture.start(device: device)
     } catch {
+      capture.duo?.stop()
       textures.unregisterTexture(textureId)
       throw error
     }
-    sessions[udid] = (capture, try? SimHID(device: device, udid: udid), textureId)
-    let size = SimFrameworks.mainScreenSize(device) ?? .zero
-    return ["textureId": textureId, "width": Int(size.width), "height": Int(size.height)]
+    sessions[udid] = (capture, try? SimHID(device: device, udid: udid), capture.duo, textureId)
+    let main = SimFrameworks.mainScreenSize(device) ?? .zero
+    // A Duo's first frame waits for its rotation: its size comes as an event.
+    let size = capture.size ?? (capture.duo != nil ? (0, 0) : (Int(main.width), Int(main.height)))
+    var reply: [String: Any] = ["textureId": textureId, "width": size.0, "height": size.1]
+    if let duo = capture.duo {
+      reply["duo"] = true
+      reply["hinge"] = duo.angle ?? (capture.shownPanel?.0 == .inner ? 180 : 0)
+    }
+    return reply
+  }
+
+  /// Opens the iPhone Duo 3D view of a running Duo stream, drawn at
+  /// [width] x [height] pixels; returns its texture id.
+  private func open3d(udid: String, width: Int, height: Int) throws -> Int64 {
+    close3d(udid: udid)
+    guard let session = sessions[udid], let bridge = session.duo else {
+      throw SimStreamError("Not an iPhone Duo stream")
+    }
+    let view = try Duo3D(capture: session.capture, bridge: bridge)
+    let textureId = textures.register(view)
+    let pending = NSLock()
+    var scheduled = false
+    view.onFrame = { [weak self] in
+      pending.lock()
+      defer { pending.unlock() }
+      if scheduled { return }
+      scheduled = true
+      DispatchQueue.main.async {
+        pending.lock()
+        scheduled = false
+        pending.unlock()
+        self?.textures.textureFrameAvailable(textureId)
+      }
+    }
+    bridge.onAngle = { [weak view] in view?.setNeedsRender() }
+    session.capture.setOnFrame3D { [weak view] in view?.setNeedsRender() }
+    view.resize(width: width, height: height)
+    views3d[udid] = (view, textureId)
+    return textureId
+  }
+
+  private func close3d(udid: String) {
+    guard let entry = views3d.removeValue(forKey: udid) else { return }
+    sessions[udid]?.capture.setOnFrame3D(nil)
+    sessions[udid]?.duo?.onAngle = nil
+    entry.view.onFrame = nil
+    textures.unregisterTexture(entry.textureId)
   }
 
   private func stop(udid: String) {
+    close3d(udid: udid)
     guard let session = sessions.removeValue(forKey: udid) else { return }
     session.capture.stop()
+    session.duo?.stop()
     textures.unregisterTexture(session.textureId)
   }
 }

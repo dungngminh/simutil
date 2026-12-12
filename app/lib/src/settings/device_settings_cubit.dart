@@ -17,6 +17,7 @@ final class DeviceSettings extends Equatable {
     this.powerOffOnClose = false,
     this.cameraBack,
     this.cameraFront,
+    this.frameColor,
   });
 
   /// Reads what [toJson] wrote; missing or invalid fields keep defaults.
@@ -35,6 +36,7 @@ final class DeviceSettings extends Equatable {
           readField<bool>(json, 'powerOffOnClose') ?? d.powerOffOnClose,
       cameraBack: readField<String>(json, 'cameraBack'),
       cameraFront: readField<String>(json, 'cameraFront'),
+      frameColor: readField<String>(json, 'frameColor'),
     );
   }
 
@@ -71,6 +73,9 @@ final class DeviceSettings extends Equatable {
   final String? cameraBack;
   final String? cameraFront;
 
+  /// Colour of a frame-pack frame (see `FramePack`); null is its first.
+  final String? frameColor;
+
   DeviceSettings copyWith({
     bool? Function()? headless,
     int? maxSize,
@@ -83,6 +88,7 @@ final class DeviceSettings extends Equatable {
     bool? powerOffOnClose,
     String? Function()? cameraBack,
     String? Function()? cameraFront,
+    String? Function()? frameColor,
   }) => DeviceSettings(
     headless: headless != null ? headless() : this.headless,
     maxSize: maxSize ?? this.maxSize,
@@ -95,6 +101,7 @@ final class DeviceSettings extends Equatable {
     powerOffOnClose: powerOffOnClose ?? this.powerOffOnClose,
     cameraBack: cameraBack != null ? cameraBack() : this.cameraBack,
     cameraFront: cameraFront != null ? cameraFront() : this.cameraFront,
+    frameColor: frameColor != null ? frameColor() : this.frameColor,
   );
 
   Map<String, Object?> toJson() => {
@@ -109,6 +116,7 @@ final class DeviceSettings extends Equatable {
     'powerOffOnClose': powerOffOnClose,
     'cameraBack': cameraBack,
     'cameraFront': cameraFront,
+    'frameColor': frameColor,
   };
 
   @override
@@ -124,6 +132,7 @@ final class DeviceSettings extends Equatable {
     powerOffOnClose,
     cameraBack,
     cameraFront,
+    frameColor,
   ];
 }
 
