@@ -30,13 +30,15 @@ Future<void> writeAtomically(File file, String content) async {
 /// not exist yet. Throws for a chain too long to follow (a loop).
 Future<File> _target(File file) async {
   var path = file.path;
-  for (var hops = 0; hops < 32; hops++) {
-    if (!await FileSystemEntity.isLink(path)) return File(path);
+  for (var hops = 0; await FileSystemEntity.isLink(path); hops++) {
+    if (hops == 32) {
+      throw FileSystemException('Too many levels of symbolic links', file.path);
+    }
     final link = Link(path);
     final target = await link.target();
     path = File(target).isAbsolute
         ? target
         : '${link.parent.path}${Platform.pathSeparator}$target';
   }
-  throw FileSystemException('Too many levels of symbolic links', file.path);
+  return File(path);
 }

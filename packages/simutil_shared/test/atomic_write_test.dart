@@ -60,4 +60,17 @@ void main() {
     );
     expect(FileSystemEntity.isLinkSync(a.path), isTrue);
   }, testOn: '!windows');
+
+  test('follows a chain of 32 links', () async {
+    final real = File('${dir.path}/real')..writeAsStringSync('old');
+    var next = real.path;
+    for (var i = 32; i > 0; i--) {
+      next = (Link('${dir.path}/l$i')..createSync(next)).path;
+    }
+
+    await writeAtomically(File(next), 'new');
+
+    expect(real.readAsStringSync(), 'new');
+    expect(FileSystemEntity.isLinkSync(next), isTrue);
+  }, testOn: '!windows');
 }
