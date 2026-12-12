@@ -2,12 +2,15 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:simutil_app/src/stream/ios/apple_chrome.dart';
+import 'package:simutil_app/src/stream/ios/iphone_bezels.dart';
 import 'package:simutil_app/src/ui/design/tokens.dart';
 import 'package:simutil_core/simutil_core.dart';
 
 /// Draws Apple's Simulator frame ([chrome]) with [child] in the screen
 /// opening, clipped to the screen shape; fits the width and [maxHeight].
-/// Its side buttons (volume, power) call [onButton] when clicked.
+/// Its side buttons (volume, power) call [onButton] when clicked. With a
+/// [bezel], that image in [bezelColor] is drawn instead of Xcode's frame,
+/// its painted side buttons clickable.
 ///
 /// The frame is laid out at its size in points and scaled as one piece:
 /// a nine-slice image keeps its corners and edges at their own size
@@ -20,15 +23,20 @@ class AppleDeviceFrame extends StatelessWidget {
     required this.maxHeight,
     required this.child,
     this.onButton,
+    this.bezel,
+    this.bezelColor,
   });
 
   final AppleChrome chrome;
+  final IphoneBezel? bezel;
+  final String? bezelColor;
   final double maxHeight;
   final Widget child;
   final ValueChanged<DeviceButton>? onButton;
 
   @override
   Widget build(BuildContext context) {
+    if (bezel case final bezel?) return _bezelFrame(bezel);
     return LayoutBuilder(
       builder: (context, constraints) {
         // Apple's buttons barely show past the body; stick them out
@@ -78,6 +86,147 @@ class AppleDeviceFrame extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+extension on AppleDeviceFrame {
+  Widget _bezelFrame(IphoneBezel bezel) => LayoutBuilder(
+    builder: (context, constraints) {
+      // Points per image pixel: the hole spans Xcode's screen.
+      final k = chrome.screen.width / bezel.screen.width;
+      final frame = bezel.size * k;
+      final screen = Rect.fromLTWH(
+        bezel.screen.left * k,
+        bezel.screen.top * k,
+        bezel.screen.width * k,
+        bezel.screen.height * k,
+      );
+      final scale = min(
+        constraints.maxWidth / frame.width,
+        maxHeight / frame.height,
+      );
+      return Center(
+        child: SizedBox.fromSize(
+          size: frame * scale,
+          child: FittedBox(
+            child: SizedBox.fromSize(
+              size: frame,
+              child: Stack(
+                children: [
+                  Positioned.fromRect(
+                    rect: screen,
+                    child: _Screen(chrome: chrome, child: child),
+                  ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: Image.asset(
+                        bezel.imagePath(bezelColor),
+                        fit: BoxFit.fill,
+                        gaplessPlayback: true,
+                      ),
+                    ),
+                  ),
+                  for (final MapEntry(key: button, value: r)
+                      in bezel.buttons.entries)
+                    _BezelButton(
+                      button: button,
+                      painted: Rect.fromLTWH(
+                        r.left * frame.width,
+                        r.top * frame.height,
+                        r.width * frame.width,
+                        r.height * frame.height,
+                      ),
+                      onButton: onButton,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// A side button painted on a bezel image: a click target over the
+/// [painted] part, reaching into the body so a thin button is easy to hit,
+/// lit while hovered or held.
+class _BezelButton extends StatefulWidget {
+  const _BezelButton({
+    required this.button,
+    required this.painted,
+    required this.onButton,
+  });
+
+  final DeviceButton button;
+  final Rect painted;
+  final ValueChanged<DeviceButton>? onButton;
+
+  @override
+  State<_BezelButton> createState() => _BezelButtonState();
+}
+
+class _BezelButtonState extends State<_BezelButton> {
+  var _down = false;
+  var _hover = false;
+
+  /// How far the click target reaches into the body, in points.
+  static const _reach = 8.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final painted = widget.painted;
+    final onButton = widget.onButton;
+    // Left buttons reach right, into the body; right ones left.
+    final left = painted.left < _reach;
+    final target = left
+        ? Rect.fromLTRB(
+            painted.left,
+            painted.top,
+            painted.right + _reach,
+            painted.bottom,
+          )
+        : Rect.fromLTRB(
+            painted.left - _reach,
+            painted.top,
+            painted.right,
+            painted.bottom,
+          );
+    final lit = _down ? 0.45 : (_hover ? 0.25 : 0.0);
+    return Positioned.fromRect(
+      rect: target,
+      child: Semantics(
+        button: true,
+        label: _SideButtonState._labels[widget.button],
+        child: MouseRegion(
+          cursor: onButton == null
+              ? MouseCursor.defer
+              : SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() => _hover = false),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => setState(() => _down = true),
+            onTapCancel: () => setState(() => _down = false),
+            onTapUp: (_) {
+              setState(() => _down = false);
+              onButton?.call(widget.button);
+            },
+            child: Align(
+              alignment: left ? Alignment.centerLeft : Alignment.centerRight,
+              child: AnimatedContainer(
+                duration: SimuTokens.motion,
+                width: painted.width,
+                decoration: BoxDecoration(
+                  color: Color.fromRGBO(255, 255, 255, lit),
+                  borderRadius: BorderRadius.circular(painted.width),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

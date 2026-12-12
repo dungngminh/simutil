@@ -13,10 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   device (closed, half open, open, or any angle in between), and touches
   reach both the inner and the outer screen. With the device frame on, the
   Duo is shown in 3D, folding with the hinge, with its live screen on it;
-  click a screen to touch it. Agents can fold it too (`sim_fold`).
-- Apple Watch frames from a frame pack folder: choose the folder from a
-  watch's menu ("Apple Watch frames folder…"), then pick the frame colour
-  (band, finish) per watch.
+  click a screen to touch it. Agents can fold it too (`sim_fold`). It
+  rotates between portrait and either landscape (it has no upside down),
+  and the 3D view keeps its turn while you fold it.
+- Apple Watch simulators show in a device frame, and iPhone simulators in
+  a frame of the real phone's colours; pick the frame colour (finish, band)
+  per device from its menu, among that model's own colours. The side
+  buttons still click.
 - Clipboard in streams: with a stream focused, Cmd+V (Ctrl+V on Windows and
   Linux) pastes your computer's clipboard into the device, Cmd+A selects
   all text in the focused field, and Cmd+C copies the device's selection to

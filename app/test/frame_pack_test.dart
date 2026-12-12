@@ -1,5 +1,4 @@
-import 'dart:ui';
-
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:simutil_app/src/stream/ios/frame_pack.dart';
 
@@ -38,16 +37,16 @@ void main() {
     },
   };
   const files = [
-    'Watch Series 11 42 Aluminum Silver + Sport Band Neon Yellow.png',
-    'Watch Series 11 42 Titanium Slate + Milanese Loop.png',
-    'Watch Series 11 42_mask.png',
-    'Watch Series 10 42.png',
-    'Watch Series 10 42_mask.png',
-    'Watch Ultra 2024 Black + Trail Loop Blue.png',
-    'iPhone 17 Portrait White.png',
-    'iPhone Duo Inner Landscape Night Sky.png',
-    'iPhone Duo Inner Landscape Star White.png',
-    'iPhone Duo Inner Landscape_mask.png',
+    'Watch Series 11 42 Aluminum Silver + Sport Band Neon Yellow.webp',
+    'Watch Series 11 42 Titanium Slate + Milanese Loop.webp',
+    'Watch Series 11 42_mask.webp',
+    'Watch Series 10 42.webp',
+    'Watch Series 10 42_mask.webp',
+    'Watch Ultra 2024 Black + Trail Loop Blue.webp',
+    'iPhone 17 Portrait White.webp',
+    'iPhone Duo Inner Landscape Night Sky.webp',
+    'iPhone Duo Inner Landscape Star White.webp',
+    'iPhone Duo Inner Landscape_mask.webp',
   ];
   final pack = FramePack.parse('/frames', json, files);
 
@@ -66,11 +65,11 @@ void main() {
     expect(f.hasMask, isTrue);
     expect(
       pack.imagePath(f, 'Titanium Slate + Milanese Loop'),
-      '/frames/Watch Series 11 42 Titanium Slate + Milanese Loop.png',
+      '/frames/Watch Series 11 42 Titanium Slate + Milanese Loop.webp',
     );
     expect(
       pack.imagePath(f, 'gone'),
-      '/frames/Watch Series 11 42 Aluminum Silver + Sport Band Neon Yellow.png',
+      '/frames/Watch Series 11 42 Aluminum Silver + Sport Band Neon Yellow.webp',
     );
   });
 
@@ -83,7 +82,7 @@ void main() {
     expect(f.name, 'Watch Series 10 42');
     expect(f.screen.topLeft, const Offset(36, 159));
     expect(f.colors, isEmpty);
-    expect(pack.imagePath(f), '/frames/Watch Series 10 42.png');
+    expect(pack.imagePath(f), '/frames/Watch Series 10 42.webp');
   });
 
   test('leaves the iPhone Duo to its 3D view', () {
@@ -97,6 +96,22 @@ void main() {
     expect(
       pack.match(width: 1206, height: 2622, deviceName: 'iPhone 17'),
       isNull,
+    );
+  });
+
+  test('loads the bundled pack from the app assets', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final bundled = await FramePack.loadBundled(rootBundle);
+    final f = bundled.match(
+      width: 410,
+      height: 502,
+      deviceName: 'Apple Watch Ultra 2 (49mm)',
+    )!;
+    expect(f.name, 'Watch Ultra 2024');
+    expect(f.colors, isNotEmpty);
+    expect(
+      (await rootBundle.load(bundled.imagePath(f))).lengthInBytes,
+      greaterThan(0),
     );
   });
 }

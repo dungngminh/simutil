@@ -1,9 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
-import 'dart:ui' show Rect;
 
-/// A device frame image set from a frame pack folder: `NewFrames.json` plus
-/// `<name> <colour>.png` (or `<name>.png`) and `<name>_mask.png` files.
+import 'package:flutter/services.dart';
+
+/// A device frame image set from a frame pack: `NewFrames.json` plus
+/// `<name> <colour>.webp` (or `<name>.webp`) and `<name>_mask.webp` files.
 final class PackFrame {
   const PackFrame({
     required this.name,
@@ -17,27 +17,34 @@ final class PackFrame {
   /// The screen opening in the frame image, in pixels.
   final Rect screen;
 
-  /// Colour names, empty when the frame has a single `<name>.png`.
+  /// Colour names, empty when the frame has a single `<name>.webp`.
   final List<String> colors;
 
-  /// Whether `<name>_mask.png` shapes the screen (white shows, black hides).
+  /// Whether `<name>_mask.webp` shapes the screen (white shows, black hides).
   final bool hasMask;
 }
 
-/// The frames of a frame pack folder that simutil uses: Apple Watch, which
-/// Xcode has no Simulator frame for.
+/// The frames of a frame pack that simutil uses: Apple Watch, which Xcode
+/// has no Simulator frame for.
 final class FramePack {
   FramePack._(this.dir, this._entries, this._variants, this._files);
 
-  /// Reads [dir]'s `NewFrames.json` and file list; null without a pack.
-  static FramePack? load(String dir) {
-    final json = File('$dir/NewFrames.json');
-    if (!json.existsSync()) return null;
-    final files = [
-      for (final f in Directory(dir).listSync())
-        if (f is File) f.uri.pathSegments.last,
-    ];
-    return parse(dir, jsonDecode(json.readAsStringSync()), files);
+  /// Folder of the pack bundled with the app (Watch frames only).
+  static const bundledDir = 'assets/frames';
+
+  /// Reads the bundled pack's `NewFrames.json` and file list from [bundle].
+  static Future<FramePack> loadBundled(AssetBundle bundle) async {
+    final assets = (await AssetManifest.loadFromAssetBundle(
+      bundle,
+    )).listAssets();
+    return parse(
+      bundledDir,
+      jsonDecode(await bundle.loadString('$bundledDir/NewFrames.json')),
+      [
+        for (final a in assets)
+          if (a.startsWith('$bundledDir/')) a.substring(bundledDir.length + 1),
+      ],
+    );
   }
 
   /// [json] is `NewFrames.json`: frames keyed by screen pixel width, with
@@ -93,10 +100,10 @@ final class FramePack {
         fallback.toDouble();
     final colors = [
       for (final f in _files)
-        if (f.startsWith('$name ') && f.endsWith('.png'))
-          f.substring(name.length + 1, f.length - 4),
+        if (f.startsWith('$name ') && f.endsWith('.webp'))
+          f.substring(name.length + 1, f.length - '.webp'.length),
     ]..sort();
-    if (colors.isEmpty && !_files.contains('$name.png')) return null;
+    if (colors.isEmpty && !_files.contains('$name.webp')) return null;
     return PackFrame(
       name: name,
       screen: Rect.fromLTWH(
@@ -106,19 +113,19 @@ final class FramePack {
         px('resizeHeight', height),
       ),
       colors: colors,
-      hasMask: spec['mask'] == 'yes' && _files.contains('${name}_mask.png'),
+      hasMask: spec['mask'] == 'yes' && _files.contains('${name}_mask.webp'),
     );
   }
 
   /// The frame image of [frame] in [color] (its first colour when null or
   /// unknown).
   String imagePath(PackFrame frame, [String? color]) {
-    if (frame.colors.isEmpty) return '$dir/${frame.name}.png';
+    if (frame.colors.isEmpty) return '$dir/${frame.name}.webp';
     final c = frame.colors.contains(color) ? color : frame.colors.first;
-    return '$dir/${frame.name} $c.png';
+    return '$dir/${frame.name} $c.webp';
   }
 
-  String maskPath(PackFrame frame) => '$dir/${frame.name}_mask.png';
+  String maskPath(PackFrame frame) => '$dir/${frame.name}_mask.webp';
 
   /// `Apple Watch Series 10 (46mm)` -> `Watch Series 10 46`, the way the
   /// pack names its frames.
