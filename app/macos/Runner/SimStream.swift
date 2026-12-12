@@ -91,6 +91,26 @@ enum SimFrameworks {
     let size = unsafeBitCast(type.method(for: sizeSel), to: GetSize.self)(type, sizeSel)
     return size.width > 0 && size.height > 0 ? size : nil
   }
+
+  /// UI orientation of a framebuffer display descriptor, from its
+  /// `screenProperties` (Xcode 26+): 1 portrait, 2 upside down, 3 landscape
+  /// left, 4 landscape right. Nil on older CoreSimulator, and for a screen
+  /// that is not built in (TVOut, CarPlay, Device Hub's presentation screen).
+  static func uiOrientation(_ descriptor: NSObject) -> UInt32? {
+    let propsSel = NSSelectorFromString("screenProperties")
+    guard descriptor.responds(to: propsSel),
+      let props = descriptor.perform(propsSel)?.takeUnretainedValue() as? NSObject,
+      uint32(props, "screenType") == 0
+    else { return nil }
+    return uint32(props, "uiOrientation")
+  }
+
+  private static func uint32(_ object: NSObject, _ name: String) -> UInt32? {
+    let sel = NSSelectorFromString(name)
+    guard object.responds(to: sel) else { return nil }
+    typealias Get = @convention(c) (AnyObject, Selector) -> UInt32
+    return unsafeBitCast(object.method(for: sel), to: Get.self)(object, sel)
+  }
 }
 
 @objc private protocol FramebufferDescriptor {
@@ -133,6 +153,10 @@ final class SimCapture: NSObject, FlutterTexture {
 
   var onFrame: (() -> Void)?
   var onSize: ((Int, Int) -> Void)?
+  /// The UI orientation changed (see `SimFrameworks.uiOrientation`). The
+  /// framebuffer stays portrait: a landscape app draws into it sideways.
+  var onOrientation: ((UInt32) -> Void)?
+  private var lastOrientation: UInt32?
   /// A second frame listener (the iPhone Duo 3D view); set with
   /// [setOnFrame3D].
   private var onFrame3D: (() -> Void)?
@@ -207,13 +231,22 @@ final class SimCapture: NSObject, FlutterTexture {
         uuid: uuid, callbackQueue: queue,
         frameCallback: { [weak self] in self?.capture() },
         surfacesChangedCallback: { [weak self] in self?.capture() },
-        propertiesChangedCallback: {})
+        propertiesChangedCallback: { [weak self] in self?.orientationChanged() })
       descriptors.append((desc, uuid))
     }
     if descriptors.isEmpty {
       throw SimStreamError("No simulator display found (is the Simulator window connected?)")
     }
+    orientationChanged()
     capture()
+  }
+
+  private func orientationChanged() {
+    guard let value = descriptors.lazy.compactMap({ SimFrameworks.uiOrientation($0.0) }).first,
+      value != lastOrientation
+    else { return }
+    lastOrientation = value
+    onOrientation?(value)
   }
 
   private func unregister() {
@@ -379,6 +412,7 @@ final class SimCapture: NSObject, FlutterTexture {
       unregister()
       onFrame = nil
       onSize = nil
+      onOrientation = nil
       onFrame3D = nil
       io = nil
     }
@@ -935,7 +969,9 @@ struct SimStreamError: LocalizedError {
 /// stop(udid), touch(udid, phase, x, y), press(udid, button),
 /// hinge(udid, angle) on an iPhone Duo (start then also returns duo, hinge),
 /// frames(udid) → frames shown.
-/// Size changes (rotation) are pushed back as `size` calls.
+/// Pushed back: `size` (framebuffer size changes) and `orientation`
+/// (udid, orientation: the UI orientation, 1 portrait, 2 upside down,
+/// 3 landscape left, 4 landscape right).
 final class SimStreamPlugin: NSObject, FlutterPlugin {
   private let textures: FlutterTextureRegistry
   private let channel: FlutterMethodChannel
@@ -1092,6 +1128,12 @@ final class SimStreamPlugin: NSObject, FlutterPlugin {
     capture.onSize = { [weak self] w, h in
       DispatchQueue.main.async {
         self?.channel.invokeMethod("size", arguments: ["udid": udid, "width": w, "height": h])
+      }
+    }
+    capture.onOrientation = { [weak self] value in
+      DispatchQueue.main.async {
+        self?.channel.invokeMethod(
+          "orientation", arguments: ["udid": udid, "orientation": Int(value)])
       }
     }
     do {

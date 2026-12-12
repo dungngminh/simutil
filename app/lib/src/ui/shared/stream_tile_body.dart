@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:bloc_signals_flutter/bloc_signals_flutter.dart';
 import 'package:flutter/widgets.dart';
 import 'package:simutil_app/src/devices/device_form_factor.dart';
@@ -105,37 +106,44 @@ class StreamTileBody extends StatelessWidget {
       height: height,
       deviceName: entry.device.name,
     );
+    Widget frame(double maxHeight) => switch (session) {
+      _ when pack != null && packFrame != null => PackDeviceFrame(
+        pack: pack,
+        frame: packFrame,
+        color: frameColor,
+        maxHeight: maxHeight,
+        child: TouchSurface(session: session),
+      ),
+      IosSimSession(:final chrome?) || IosDeviceSession(:final chrome?)
+          when showFrame && _fits(chrome.screen, screen) =>
+        AppleDeviceFrame(
+          chrome: chrome,
+          maxHeight: maxHeight,
+          onButton: session.press,
+          child: TouchSurface(session: session),
+        ),
+      _ => DeviceFrame(
+        formFactor: DeviceFormFactor.of(entry.device),
+        screenSize: screen,
+        maxHeight: maxHeight,
+        enabled: showFrame,
+        onButton: session.press,
+        child: TouchSurface(session: session),
+      ),
+    };
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (inputBlocked) banner(session),
         Padding(
           padding: const EdgeInsets.all(8),
-          child: switch (session) {
-            _ when pack != null && packFrame != null => PackDeviceFrame(
-              pack: pack,
-              frame: packFrame,
-              color: frameColor,
-              maxHeight: maxVideoHeight,
-              child: TouchSurface(session: session),
-            ),
-            IosSimSession(:final chrome?) || IosDeviceSession(:final chrome?)
-                when showFrame && _fits(chrome.screen, screen) =>
-              AppleDeviceFrame(
-                chrome: chrome,
-                maxHeight: maxVideoHeight,
-                onButton: session.press,
-                child: TouchSurface(session: session),
-              ),
-            _ => DeviceFrame(
-              formFactor: DeviceFormFactor.of(entry.device),
-              screenSize: screen,
-              maxHeight: maxVideoHeight,
-              enabled: showFrame,
-              onButton: session.press,
-              child: TouchSurface(session: session),
-            ),
-          },
+          child: session is IosSimSession
+              ? _Upright(
+                  turns: session.quarterTurns,
+                  maxHeight: maxVideoHeight,
+                  frame: frame,
+                )
+              : frame(maxVideoHeight),
         ),
         if (duo) DuoHingeBar(session: session),
       ],
@@ -145,6 +153,45 @@ class StreamTileBody extends StatelessWidget {
   /// Whether a frame's [frame] screen has the [video]'s shape.
   static bool _fits(Size frame, Size video) =>
       (frame.aspectRatio - video.aspectRatio).abs() < 0.02;
+}
+
+/// A simulator's portrait [frame] turned by [turns] quarter turns, so a
+/// landscape app shows upright, scaled down to fit [maxHeight] and the
+/// width. Touches land in the unturned (framebuffer) space, so input needs
+/// no mapping.
+class _Upright extends StatelessWidget {
+  const _Upright({
+    required this.turns,
+    required this.maxHeight,
+    required this.frame,
+  });
+
+  final ValueListenable<int> turns;
+  final double maxHeight;
+  final Widget Function(double maxHeight) frame;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => ValueListenableBuilder(
+      valueListenable: turns,
+      builder: (context, turns, _) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: box.maxWidth,
+          maxHeight: maxHeight,
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: RotatedBox(
+            quarterTurns: turns,
+            // Sideways, the frame's height spans the width.
+            child: frame(
+              turns.isOdd && box.hasBoundedWidth ? box.maxWidth : maxHeight,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// The iPhone Duo 3D view in a box of the device's shape, fitting the

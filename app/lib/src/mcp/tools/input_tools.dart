@@ -6,6 +6,7 @@ import 'package:simutil_app/src/mcp/mcp_server.dart';
 import 'package:simutil_app/src/mcp/tools/tool_context.dart';
 import 'package:simutil_app/src/scenarios/scenario_runs_cubit.dart';
 import 'package:simutil_app/src/scenarios/scenario_yaml.dart';
+import 'package:simutil_app/src/stream/device_rotation.dart';
 import 'package:simutil_app/src/stream/ios/ios_sim_session.dart';
 import 'package:simutil_app/src/stream/ios/sim_camera.dart';
 import 'package:simutil_apple/simutil_apple.dart';
@@ -193,6 +194,38 @@ List<McpTool> inputTools(ToolContext c) => [
       final b = _button(args);
       (await c.input(c.find(args))).press(b);
       return c.text('Pressed ${b.name}');
+    },
+  ),
+  McpTool(
+    name: 'rotate',
+    description:
+        'Turn the device a quarter turn left or right, like Simulator\'s '
+        'Device > Rotate Left / Right (iOS simulators, Android emulators '
+        'and devices). Apps that support the new orientation turn.',
+    properties: {
+      ...deviceArg,
+      'direction': {
+        'type': 'string',
+        'enum': [for (final d in RotateDirection.values) d.name],
+      },
+    },
+    required: ['device', 'direction'],
+    handler: (args) async {
+      final direction = RotateDirection.values.asNameMap()[args['direction']];
+      if (direction == null) throw ArgumentError('direction: left or right');
+      final device = c.find(args);
+      // Turning goes round the HID input, so blocked input does not matter.
+      final session = await c.live(device);
+      if (!canRotate(session)) {
+        throw StateError('${device.name} cannot be rotated from SimUtil');
+      }
+      await rotateDevice(
+        session,
+        direction,
+        exec: getIt<CommandExec>(),
+        adbPath: c.adbPath(),
+      );
+      return c.text('Rotated ${device.name} ${direction.name}');
     },
   ),
   McpTool(

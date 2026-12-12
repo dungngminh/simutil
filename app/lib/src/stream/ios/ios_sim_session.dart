@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:simutil_apple/simutil_apple.dart';
 import 'package:simutil_core/simutil_core.dart';
 
+import 'package:simutil_app/src/stream/device_rotation.dart';
 import 'package:simutil_app/src/stream/stream_fps.dart';
 import 'package:simutil_app/src/stream/ios/apple_chrome.dart';
 import 'package:simutil_app/src/stream/ios/sim_camera.dart';
@@ -45,6 +46,11 @@ class IosSimSession with DeviceClipboard implements DeviceSession {
   /// Apple's device frame, when Xcode has one for this device type.
   AppleChrome? chrome;
 
+  /// Quarter turns clockwise that show the framebuffer upright. It stays
+  /// portrait while the app on screen turns (UI orientation), so the stream
+  /// is turned to match.
+  final quarterTurns = ValueNotifier<int>(0);
+
   /// Whether this simulator is an iPhone Duo (two screens and a hinge).
   bool isDuo = false;
 
@@ -57,11 +63,17 @@ class IosSimSession with DeviceClipboard implements DeviceSession {
     _handlerSet = true;
     _channel.setMethodCallHandler((call) async {
       final args = (call.arguments as Map).cast<String, Object?>();
-      if (call.method == 'size') {
-        _active[args['udid']]?._live(
-          args['width']! as int,
-          args['height']! as int,
-        );
+      final session = _active[args['udid']];
+      switch (call.method) {
+        case 'size':
+          session?._live(args['width']! as int, args['height']! as int);
+        case 'orientation':
+          session?.quarterTurns.value = switch (args['orientation']) {
+            2 => 2, // upside down
+            3 => 1, // landscape left
+            4 => 3, // landscape right
+            _ => 0,
+          };
       }
     });
   }
@@ -183,6 +195,22 @@ class IosSimSession with DeviceClipboard implements DeviceSession {
       'x': x.clamp(0.0, 1.0),
       'y': y.clamp(0.0, 1.0),
     });
+  }
+
+  /// Turns the simulator a quarter turn, like Simulator's Device > Rotate
+  /// Left / Right. Apps that support the new orientation turn, and
+  /// [quarterTurns] follows them.
+  Future<void> rotate(RotateDirection direction) async {
+    final result = await _exec.run(
+      'xcrun',
+      arguments: [
+        'devicectl', 'device', 'orientation', 'rotate', direction.name, //
+        '-d', udid, '-q',
+      ],
+      timeout: const Duration(seconds: 15),
+      priority: CommandPriority.interactive,
+    );
+    if (!result.success) throw StateError(result.stderr.trim());
   }
 
   /// Opens the iPhone Duo 3D view drawn at [width] x [height] pixels;
