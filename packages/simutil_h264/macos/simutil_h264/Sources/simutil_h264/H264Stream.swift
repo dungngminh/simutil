@@ -35,6 +35,10 @@ final class H264Stream: NSObject {
   /// The session failed (e.g. after sleep or a GPU switch); rebuilt for the
   /// next frame.
   private var broken = false
+  /// A frame failed and no key frame has been decoded since: queued delta
+  /// frames are skipped (they would fail on the rebuilt session too, and
+  /// report the same failure again after the caller has moved on).
+  private var needKey = false
   private var session: VTDecompressionSession?
   private var format: CMVideoFormatDescription?
   private var sps: Data?
@@ -134,6 +138,10 @@ final class H264Stream: NSObject {
         sliceBytes += 4 + range.count
       }
     }
+    if needKey {
+      if !Self.isKeyFrame(data) { return false }
+      needKey = false
+    }
     if broken {
       invalidate()
       broken = false
@@ -148,10 +156,12 @@ final class H264Stream: NSObject {
     let status = VTDecompressionSessionDecodeFrame(
       session, sampleBuffer: sample, flags: [],
       infoFlagsOut: nil
-    ) { [weak self] status, _, image, _, _ in
+    ) { [weak self] status, info, image, _, _ in
       output = true
       guard let self else { return }
-      if status == noErr, let image {
+      if status == noErr, info.contains(.frameDropped) {
+        // Dropped on purpose (real-time mode): nothing to show, not broken.
+      } else if status == noErr, let image {
         self.lock.lock()
         self.latest = image
         self.fresh = true
@@ -170,9 +180,12 @@ final class H264Stream: NSObject {
     return true
   }
 
-  /// Decode queue: rebuild the session and wait for a key frame.
+  /// Decode queue: rebuild the session and wait for a key frame. Reports
+  /// only the first failure until a key frame decodes again.
   private func markFailed() {
     broken = true
+    if needKey { return }
+    needKey = true
     lock.lock()
     failed = true
     lock.unlock()
