@@ -64,15 +64,17 @@ Future<void> main(List<String> args) async {
   // Devices to stream in their own window again once booted, by name (an
   // emulator's id changes on boot): after an action a window handed over.
   final reopenInWindow = <String>{};
-  devices.state.subscribe((state) {
+  void reopenBooted(Iterable<Device> all) {
     if (reopenInWindow.isEmpty) return;
-    for (final device in state.all) {
+    for (final device in all) {
       if (StreamsCubit.canStream(device) &&
           reopenInWindow.remove(device.name)) {
         unawaited(getIt<DeviceWindows>().open(device));
       }
     }
-  });
+  }
+
+  devices.state.subscribe((state) => reopenBooted(state.all));
   // A device window sends its device back to the grid, and hands over
   // actions that end its stream (and so the window itself).
   await getIt<DeviceWindows>().listen(
@@ -85,7 +87,18 @@ Future<void> main(List<String> args) async {
       device,
       action,
       settings,
-      reopenInWindow: (device) => reopenInWindow.add(device.name),
+      reopenInWindow: (device) {
+        reopenInWindow.add(device.name);
+        // The action may return once the device lists as booted, and then
+        // no further change comes to reopen it.
+        reopenBooted(devices.stateValue.all);
+        // One that does not come back (a failed boot) must not pop up in a
+        // window when it boots some other time.
+        Timer(
+          const Duration(minutes: 3),
+          () => reopenInWindow.remove(device.name),
+        );
+      },
     ),
   );
   // Closing the window quits, after streams and recordings are released;

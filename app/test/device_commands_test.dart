@@ -6,9 +6,38 @@ import 'package:simutil_app/src/ui/shared/device_actions.dart';
 import 'package:simutil_core/simutil_core.dart';
 import 'package:simutil_core/testing.dart';
 
+/// Lists a launched device as booted, as a real emulator does once up.
+class _BootingDeviceService extends FakeDeviceService {
+  _BootingDeviceService({super.simulators});
+
+  @override
+  Future<void> launchDevice({
+    required String deviceId,
+    List<String> additionalArgs = const [],
+    bool headless = false,
+  }) async {
+    await super.launchDevice(
+      deviceId: deviceId,
+      additionalArgs: additionalArgs,
+      headless: headless,
+    );
+    simulators = [
+      for (final d in simulators)
+        d.id == deviceId
+            ? Device.android(
+                id: 'emulator-5554',
+                name: d.name,
+                state: DeviceState.booted,
+                type: DeviceType.simulator,
+              )
+            : d,
+    ];
+  }
+}
+
 void main() {
   test('a restart handed over by a device window reopens it there', () async {
-    final android = FakeDeviceService(
+    final android = _BootingDeviceService(
       simulators: [
         Device.android(
           id: 'Pixel',
