@@ -10,6 +10,7 @@ import Cocoa
 import CoreVideo
 import FlutterMacOS
 import IOSurface
+import Metal
 
 // MARK: - Private frameworks
 
@@ -372,11 +373,14 @@ final class SimCapture: NSObject, FlutterTexture {
       ]
       CVPixelBufferPoolCreate(kCFAllocatorDefault, nil, attrs as CFDictionary, &pool)
       poolSize = (w, h)
+      // Let the old pool's buffers go.
+      textures.removeAll()
     }
     var out: CVPixelBuffer?
     guard let pool, CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &out)
       == kCVReturnSuccess, let dst = out
     else { return nil }
+    if quarterTurns & 3 == 0, gpuCopy(source, to: dst) { return dst }
     CVPixelBufferLockBaseAddress(source, .readOnly)
     CVPixelBufferLockBaseAddress(dst, [])
     defer {
@@ -409,6 +413,50 @@ final class SimCapture: NSObject, FlutterTexture {
     return dst
   }
 
+  private static let gpu = MTLCreateSystemDefaultDevice()
+  private static let blitQueue = gpu?.makeCommandQueue()
+
+  /// Copies a BGRA frame on the GPU: a full-resolution `memcpy` per frame
+  /// costs a CPU core's worth of memory bandwidth at 60 fps. False when the
+  /// frame is not plain BGRA or Metal is unavailable; the caller then
+  /// copies on the CPU.
+  private func gpuCopy(_ source: CVPixelBuffer, to dst: CVPixelBuffer) -> Bool {
+    guard let device = Self.gpu, let queue = Self.blitQueue,
+      CVPixelBufferGetPixelFormatType(source) == kCVPixelFormatType_32BGRA,
+      let from = CVPixelBufferGetIOSurface(source)?.takeUnretainedValue(),
+      let to = CVPixelBufferGetIOSurface(dst)?.takeUnretainedValue()
+    else { return false }
+    guard let src = texture(from, device), let out = texture(to, device),
+      let buffer = queue.makeCommandBuffer(),
+      let blit = buffer.makeBlitCommandEncoder()
+    else { return false }
+    blit.copy(from: src, to: out)
+    blit.endEncoding()
+    buffer.commit()
+    // The simulator recycles the source surface: finish before it does.
+    buffer.waitUntilCompleted()
+    return buffer.status == .completed
+  }
+
+  /// Textures over the simulator's framebuffers and the pool's buffers, by
+  /// surface id: wrapping a surface costs more than the copy itself. A
+  /// cached texture keeps its surface (and so its id) alive.
+  private var textures: [IOSurfaceID: MTLTexture] = [:]
+
+  private func texture(_ surface: IOSurface, _ device: MTLDevice) -> MTLTexture? {
+    let id = IOSurfaceGetID(surface)
+    let (w, h) = (IOSurfaceGetWidth(surface), IOSurfaceGetHeight(surface))
+    if let texture = textures[id], texture.width == w, texture.height == h { return texture }
+    // ponytail: a few live surfaces at a time; a full map means they
+    // churned, so start over rather than track which are gone.
+    if textures.count >= 8 { textures.removeAll() }
+    let desc = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false)
+    let texture = device.makeTexture(descriptor: desc, iosurface: surface, plane: 0)
+    textures[id] = texture
+    return texture
+  }
+
   /// The last frame, for the iPhone Duo 3D view.
   var latestBuffer: CVPixelBuffer? {
     lock.lock()
@@ -437,6 +485,7 @@ final class SimCapture: NSObject, FlutterTexture {
       onOrientation = nil
       onFrame3D = nil
       io = nil
+      textures.removeAll()
     }
   }
 }
