@@ -17,7 +17,8 @@ typedef EmulatorFrame = ({int width, int height});
 /// Android Studio's embedded emulator does: raw frames through a shared file
 /// (no video codec in the guest), input through `streamInputEvent` and the
 /// clipboard through `setClipboard` / `streamClipboard`.
-abstract interface class EmulatorGrpcSession implements ClipboardSession {
+abstract interface class EmulatorGrpcSession
+    implements DeviceSession, DeviceClipboard {
   /// Creates a session for emulator [serial] served at [endpoint]; call
   /// [start] to connect. [adbPath] and [exec] run `adb emu` for recording.
   factory EmulatorGrpcSession({
@@ -45,7 +46,7 @@ abstract interface class EmulatorGrpcSession implements ClipboardSession {
   void pressKey(String key);
 }
 
-class _EmulatorGrpcSession implements EmulatorGrpcSession {
+class _EmulatorGrpcSession with DeviceClipboard implements EmulatorGrpcSession {
   _EmulatorGrpcSession({
     required this.serial,
     required EmulatorEndpoint endpoint,
@@ -76,6 +77,7 @@ class _EmulatorGrpcSession implements EmulatorGrpcSession {
   final _statusController = StreamController<SessionStatus>.broadcast();
   SessionStatus _status = const SessionConnecting();
   StreamController<InputEvent>? _input;
+  StreamSubscription<ClipData>? _clipboardWatch;
   bool _stopped = false;
 
   /// Display size in its natural orientation, and the current rotation.
@@ -125,6 +127,12 @@ class _EmulatorGrpcSession implements EmulatorGrpcSession {
               },
             ),
       );
+      // The stream opens with the clipboard as it is, which is no copy. An
+      // emulator without the call leaves the clipboard unshared.
+      _clipboardWatch = _client
+          .streamClipboard(Empty())
+          .skip(1)
+          .listen((clip) => reportCopy(clip.text), onError: (Object _) {});
       _emitLive();
     } catch (e) {
       // Emit before stop(): it closes the status stream.
@@ -254,11 +262,6 @@ class _EmulatorGrpcSession implements EmulatorGrpcSession {
   @override
   void pressKey(String key) => _send(EmulatorInput.key(key));
 
-  /// The stream opens with the clipboard as it is, which is no copy.
-  @override
-  Stream<String> get clipboard =>
-      _client.streamClipboard(Empty()).skip(1).map((clip) => clip.text);
-
   @override
   Future<void> copy() => _keyevent(_keyCopy);
 
@@ -360,7 +363,11 @@ class _EmulatorGrpcSession implements EmulatorGrpcSession {
     await stopRecording();
     _stopped = true;
     unawaited(_input?.close());
-    await _channel.shutdown();
+    // terminate(), not shutdown(): the clipboard call never ends on its
+    // own, and shutdown() waits for every call to end.
+    await _clipboardWatch?.cancel();
+    await _channel.terminate();
+    await closeClipboard();
     await _statusController.close();
   }
 }

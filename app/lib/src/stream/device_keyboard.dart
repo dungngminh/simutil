@@ -34,13 +34,14 @@ final _keys = <LogicalKeyboardKey, (int, String, String)>{
 bool sendKeyToDevice(DeviceSession session, KeyEvent event) {
   if (event is KeyUpEvent) return false;
   final keyboard = HardwareKeyboard.instance;
-  if (session is ClipboardSession && _isEditShortcut(event)) {
+  if (session case final DeviceClipboard clipboard
+      when _isEditShortcut(event)) {
     final key = event.logicalKey;
     unawaited(
       switch (key) {
-        LogicalKeyboardKey.keyA => session.selectAll(),
-        LogicalKeyboardKey.keyC => session.copy(),
-        _ => _pasteHostClipboard(session),
+        LogicalKeyboardKey.keyA => clipboard.selectAll(),
+        LogicalKeyboardKey.keyC => clipboard.copy(),
+        _ => _pasteHostClipboard(clipboard),
       }.catchError((Object e) => debugPrint('Shortcut ${key.keyLabel}: $e')),
     );
     return true;
@@ -93,7 +94,7 @@ final _editKeys = {
   LogicalKeyboardKey.keyV,
 };
 
-Future<void> _pasteHostClipboard(ClipboardSession session) async {
+Future<void> _pasteHostClipboard(DeviceClipboard session) async {
   final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
   if (text != null && text.isNotEmpty) await session.paste(text);
 }

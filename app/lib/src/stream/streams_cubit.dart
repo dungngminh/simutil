@@ -135,10 +135,10 @@ class StreamsCubit extends CubitSignal<StreamsState> {
     } catch (e) {
       _update(device.id, (e0) => e0.copyWith(status: SessionFailed('$e')));
     }
-    // After start: the emulator serves its clipboard once it is up. Not
-    // when the stream was closed meanwhile.
-    if (session is ClipboardSession && _sessions[device.id] == session) {
-      _clipboards[device.id] = session.clipboard.listen(
+    // Not when the stream was closed during the start.
+    if (session case final DeviceClipboard clipboard
+        when _sessions[device.id] == session) {
+      _clipboards[device.id] = clipboard.clipboard.listen(
         (text) => Clipboard.setData(ClipboardData(text: text)),
         // A device or emulator without clipboard access; streaming goes on.
         onError: (Object _) {},

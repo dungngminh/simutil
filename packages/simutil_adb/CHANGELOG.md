@@ -2,7 +2,7 @@
 
 ## 1.6.0
 
-- `ScrcpySession` and `EmulatorGrpcSession` are `ClipboardSession`s:
+- `ScrcpySession` and `EmulatorGrpcSession` mix in `DeviceClipboard`:
   `paste` sets the device clipboard and pastes it, `copy` presses the copy
   key, `selectAll` presses Ctrl+A, and `clipboard` reports every text the device copies (scrcpy
   `SET_CLIPBOARD` / `GET_CLIPBOARD` and clipboard device messages; the

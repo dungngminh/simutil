@@ -15,7 +15,8 @@ import 'package:simutil_core/simutil_core.dart';
 /// Video is read on a worker isolate and fed to native decoders
 /// ([attachDecoder]) or exposed as H.264 access units on [video]; touches
 /// keys and the clipboard go over the scrcpy control socket.
-abstract interface class ScrcpySession implements ClipboardSession {
+abstract interface class ScrcpySession
+    implements DeviceSession, DeviceClipboard {
   /// Creates a session for adb [serial]; call [start] to connect.
   factory ScrcpySession({
     required String serial,
@@ -56,7 +57,7 @@ abstract interface class ScrcpySession implements ClipboardSession {
   void requestKeyFrame();
 }
 
-class _ScrcpySession implements ScrcpySession {
+class _ScrcpySession with DeviceClipboard implements ScrcpySession {
   _ScrcpySession({
     required this.serial,
     required this.adbPath,
@@ -95,7 +96,6 @@ class _ScrcpySession implements ScrcpySession {
   static const _remoteJar = '/data/local/tmp/scrcpy-server.jar';
 
   final _statusController = StreamController<SessionStatus>.broadcast();
-  final _clipboard = StreamController<String>.broadcast();
 
   /// Set once the video worker reports the stream's end.
   bool _videoEnded = false;
@@ -314,7 +314,7 @@ class _ScrcpySession implements ScrcpySession {
     final deviceMessages = ScrcpyDeviceParser();
     _controlSocket!.listen((bytes) {
       for (final text in deviceMessages.add(bytes)) {
-        if (!_clipboard.isClosed) _clipboard.add(text);
+        reportCopy(text);
       }
     }, onError: (Object _) {});
     if (turnScreenOff) _controlSocket!.add(ScrcpyProtocol.displayPower(false));
@@ -392,9 +392,6 @@ class _ScrcpySession implements ScrcpySession {
     ..add(ScrcpyProtocol.keycode(1, keycode, metaState: metaState));
 
   @override
-  Stream<String> get clipboard => _clipboard.stream;
-
-  @override
   Future<void> copy() async => _controlSocket?.add(ScrcpyProtocol.copy());
 
   @override
@@ -451,7 +448,7 @@ class _ScrcpySession implements ScrcpySession {
     _keyFrameTimer?.cancel();
     await _release();
     await _frames.close();
-    await _clipboard.close();
+    await closeClipboard();
     await _statusController.close();
   }
 

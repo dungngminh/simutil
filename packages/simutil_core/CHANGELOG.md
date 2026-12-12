@@ -2,9 +2,10 @@
 
 ## 1.5.0
 
-- `ClipboardSession`: a `DeviceSession` that shares text with the device
-  clipboard (`clipboard` stream of copied text, `copy()`, `selectAll()`,
-  `paste(text)`).
+- `DeviceClipboard`: a mixin for a `DeviceSession` that shares text with
+  the device clipboard (`clipboard` stream of copied text, `copy()`,
+  `selectAll()`, `paste(text)`); implementations report copies with
+  `reportCopy` and end the stream with `closeClipboard`.
 
 ## 1.4.0
 

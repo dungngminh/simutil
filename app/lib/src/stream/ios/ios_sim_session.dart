@@ -12,7 +12,7 @@ import 'package:simutil_app/src/stream/ios/sim_camera.dart';
 /// [DeviceSession] for a booted iOS simulator, backed by the native
 /// `SimStreamPlugin` (macOS): the framebuffer is a Flutter texture and input
 /// goes through SimulatorKit's HID client.
-class IosSimSession implements ClipboardSession {
+class IosSimSession with DeviceClipboard implements DeviceSession {
   /// Creates a session for simulator [udid]; call [start] to connect.
   IosSimSession(this.udid, {required CommandExec exec})
     : _exec = exec,
@@ -34,7 +34,6 @@ class IosSimSession implements ClipboardSession {
   static const _deviceHubInputKey = 'com.apple.coredevice.dtuhidd.active';
 
   final _statusController = StreamController<SessionStatus>.broadcast();
-  final _clipboard = StreamController<String>.broadcast();
   SessionStatus _status = const SessionConnecting();
   bool _inputBlocked = false;
   int? _width;
@@ -244,9 +243,6 @@ class IosSimSession implements ClipboardSession {
 
   Future<void> _typing = Future.value();
 
-  @override
-  Stream<String> get clipboard => _clipboard.stream;
-
   /// Presses Cmd+C, then reads the pasteboard once the app had time to
   /// write it.
   /// ponytail: fixed wait; iOS has no pasteboard-change hook to wait on.
@@ -259,7 +255,7 @@ class IosSimSession implements ClipboardSession {
       arguments: ['simctl', 'pbpaste', udid],
       timeout: const Duration(seconds: 10),
     );
-    if (result.success && !_clipboard.isClosed) _clipboard.add(result.stdout);
+    if (result.success) reportCopy(result.stdout);
   }
 
   @override
@@ -348,7 +344,7 @@ class IosSimSession implements ClipboardSession {
     await _channel.invokeMethod<void>('stop', {'udid': udid});
     // Closing the stream turns the simulator's camera (and webcam) off too.
     await SimCamera.stop(udid);
-    await _clipboard.close();
+    await closeClipboard();
     await _statusController.close();
     hinge.dispose();
   }

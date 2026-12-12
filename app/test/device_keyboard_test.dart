@@ -30,7 +30,7 @@ class _Emulator implements EmulatorGrpcSession {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _Clipboard implements ClipboardSession {
+class _Clipboard with DeviceClipboard implements DeviceSession {
   final calls = <String>[];
 
   @override

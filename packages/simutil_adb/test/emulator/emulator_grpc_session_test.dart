@@ -32,12 +32,14 @@ class _FakeEmulator extends EmulatorControllerServiceBase {
     return Empty();
   }
 
+  /// Open like a real emulator's: a stream that ends at once races the
+  /// grpc server's handler.
   @override
   Stream<ClipData> streamClipboard(ServiceCall call, Empty request) =>
-      Stream.fromIterable([
-        ClipData(text: 'current'),
-        ClipData(text: 'copied'),
-      ]);
+      (StreamController<ClipData>()
+            ..add(ClipData(text: 'current'))
+            ..add(ClipData(text: 'copied')))
+          .stream;
 
   @override
   Future<Empty> streamInputEvent(
@@ -112,13 +114,16 @@ void main() {
       final session = await sessionFor(emulator);
       addTearDown(session.stop);
 
-      expect(await session.clipboard.toList(), ['copied']);
+      final copies = session.clipboard.toList();
+      await session.start();
 
       await session.paste('hé');
       expect(emulator.clips, ['hé']);
       expect(exec.calls.single.arguments, [
         '-s', 'emulator-5554', 'shell', 'input', 'keyevent', '279', //
       ]);
+      await session.stop();
+      expect(await copies, ['copied']);
     },
   );
 }
