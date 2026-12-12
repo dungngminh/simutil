@@ -212,9 +212,10 @@ class _Upright extends StatelessWidget {
 }
 
 /// The iPhone Duo 3D view in a box of the device's shape, fitting the
-/// width and [maxHeight] as the 2D frame does, turned by the session's
-/// quarter turns as [_Upright] turns the 2D frame. Touches land in the
-/// unturned view, so the native hit test needs no mapping.
+/// width and [maxHeight] as the 2D frame does, centred in a box of fixed
+/// height, turned by the session's quarter turns as [_Upright] turns the
+/// 2D frame. Touches land in the unturned view, so the native hit test
+/// needs no mapping.
 class _Duo3DBox extends StatelessWidget {
   const _Duo3DBox({
     required this.session,
@@ -234,12 +235,19 @@ class _Duo3DBox extends StatelessWidget {
         // Sideways, the device's width spans the height.
         final shown = turns.isOdd ? 1 / aspect : aspect;
         final height = min(maxHeight, box.maxWidth / shown);
+        // One box for either turn (the sideways one is the taller), so
+        // turning does not move the hinge bar under it.
         return SizedBox(
-          width: height * shown,
-          height: height,
-          child: RotatedBox(
-            quarterTurns: turns,
-            child: Duo3DView(session: session),
+          height: min(maxHeight, box.maxWidth * max(aspect, 1 / aspect)),
+          child: Center(
+            child: SizedBox(
+              width: height * shown,
+              height: height,
+              child: RotatedBox(
+                quarterTurns: turns,
+                child: Duo3DView(session: session),
+              ),
+            ),
           ),
         );
       },
