@@ -27,17 +27,16 @@ Future<void> writeAtomically(File file, String content) async {
 
 /// The file a write to [file] lands in: the end of its symlink chain, so
 /// the rename replaces that and keeps the links, also when the target does
-/// not exist yet.
+/// not exist yet. Throws for a chain too long to follow (a loop).
 Future<File> _target(File file) async {
   var path = file.path;
-  // A bound against link loops.
   for (var hops = 0; hops < 32; hops++) {
-    if (!await FileSystemEntity.isLink(path)) break;
+    if (!await FileSystemEntity.isLink(path)) return File(path);
     final link = Link(path);
     final target = await link.target();
     path = File(target).isAbsolute
         ? target
         : '${link.parent.path}${Platform.pathSeparator}$target';
   }
-  return File(path);
+  throw FileSystemException('Too many levels of symbolic links', file.path);
 }

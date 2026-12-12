@@ -49,4 +49,15 @@ void main() {
     expect(file.readAsStringSync(), 'new');
     expect(file.statSync().mode & 0x1ff, 0x180); // 0600
   }, testOn: '!windows');
+
+  test('refuses a symlink loop instead of replacing a link', () async {
+    final a = Link('${dir.path}/a')..createSync('b');
+    Link('${dir.path}/b').createSync('a');
+
+    await expectLater(
+      writeAtomically(File(a.path), 'new'),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(FileSystemEntity.isLinkSync(a.path), isTrue);
+  }, testOn: '!windows');
 }
