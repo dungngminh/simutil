@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A settings file SimUtil cannot read (for example after editing it by
+  hand) is kept as `desktop-settings.json.bak` instead of being replaced
+  by the next change, which kept only that one setting.
+
 ## [0.7.1] - 2026-12-13
 
 ### Fixed
@@ -66,9 +72,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A settings file SimUtil cannot read (for example after editing it by
-  hand) is kept as `desktop-settings.json.bak` instead of being replaced
-  by the next change, which kept only that one setting.
 - The iOS device list no longer freezes when Xcode's simulator service
   hangs (for example after an Xcode update).
 - Starting a device recording that fails (for example an iOS simulator
