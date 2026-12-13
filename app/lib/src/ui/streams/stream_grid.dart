@@ -83,7 +83,11 @@ class _StreamGridState extends State<StreamGrid> {
     return RecordableArea(
       child: BlocSignalBuilder<StreamsCubit, StreamsState>(
         builder: (context, state) {
-          if (state.entries.isEmpty) return const _EmptyState();
+          if (state.entries.isEmpty) {
+            // Every stream closed mid-drag: no lifted tile when they return.
+            _dragId = null;
+            return const _EmptyState();
+          }
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: LayoutBuilder(
