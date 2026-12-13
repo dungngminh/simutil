@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Closing an iOS simulator tile while its stream is still connecting no
+  longer leaves the simulator's capture running in the background.
+
 ## [0.7.1] - 2026-12-13
 
 ### Fixed
@@ -66,8 +71,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Closing an iOS simulator tile while its stream is still connecting no
-  longer leaves the simulator's capture running in the background.
 - The iOS device list no longer freezes when Xcode's simulator service
   hangs (for example after an Xcode update).
 - Starting a device recording that fails (for example an iOS simulator
