@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Dark mode switch in a running device's context menu, for Android
+  emulators and phones and iOS simulators.
+
 ### Changed
 
 - Scenarios now run [Maestro](https://maestro.dev) flows instead of the
@@ -61,8 +66,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   right from the buttons on its stream. Apps that support the new
   orientation turn, and the stream turns with them; touches still land
   where you click. Agents can rotate a device too.
-- Dark mode switch in a running device's context menu, for Android
-  emulators and phones and iOS simulators.
 
 ### Fixed
 
