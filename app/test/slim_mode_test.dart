@@ -121,13 +121,16 @@ void main() {
     },
   );
 
-  test('a second slim while the first reboots does nothing', () async {
+  test('a second slim while the first reboots waits for it', () async {
     await streams.open(_sim('a'));
-    final first = mode.setSlim(_sim('a'), on: true);
-    final second = mode.setSlim(_sim('a'), on: true);
+    final done = <String>[];
+    final first = mode.setSlim(_sim('a'), on: true).then((_) => done.add('1'));
+    final second = mode.setSlim(_sim('a'), on: true).then((_) => done.add('2'));
     await Future.wait([first, second]);
 
     expect(slim.calls, [('a', true)]);
+    // It reports done only once the simulator is slim (an agent's set_slim).
+    expect(done, ['1', '2']);
   });
 
   test('launch writes slim first only in Slim mode', () async {
