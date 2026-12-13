@@ -371,9 +371,16 @@ final class SimCapture: NSObject, FlutterTexture {
       // view around it turns instead.
       if onFrame3D != nil { turns = panel.portraitTurns }
     }
+    let (sw, sh) = (IOSurfaceGetWidth(surface), IOSurfaceGetHeight(surface))
+    let size = turns & 1 == 1 ? (sh, sw) : (sw, sh)
     // Until the view tells its size a frame would be full size, and the
-    // buffers it leaves behind outlive the pool. setViewSize captures again.
-    if duo == nil && viewSize == nil { return }
+    // buffers it leaves behind outlive the pool. The size still goes out:
+    // without a known screen size it is what shows the view, which then
+    // tells its size, and setViewSize captures again.
+    if duo == nil && viewSize == nil {
+      report(size)
+      return
+    }
     let key = (IOSurfaceGetID(surface), IOSurfaceGetSeed(surface), turns)
     if let lastFrame, lastFrame == key { return }
 
@@ -386,18 +393,23 @@ final class SimCapture: NSObject, FlutterTexture {
     // the next callback rather than leaving a still screen blank.
     lastFrame = key
 
-    let (sw, sh) = (CVPixelBufferGetWidth(source), CVPixelBufferGetHeight(source))
-    let size = turns & 1 == 1 ? (sh, sw) : (sw, sh)
     lock.lock()
-    let sizeChanged = fullSize.map { $0 != size } ?? true
-    fullSize = size
     latest = copy
     fresh = true
     lock.unlock()
     frames += 1
-    if sizeChanged { onSize?(size.0, size.1) }
+    report(size)
     onFrame?()
     onFrame3D?()
+  }
+
+  /// Sends [size], the screen's size after rotation, when it changed.
+  private func report(_ size: (Int, Int)) {
+    lock.lock()
+    let changed = fullSize.map { $0 != size } ?? true
+    fullSize = size
+    lock.unlock()
+    if changed { onSize?(size.0, size.1) }
   }
 
   /// The source surface is recycled by the simulator, so deep-copy it into
@@ -409,6 +421,7 @@ final class SimCapture: NSObject, FlutterTexture {
     // is copied on the CPU, as is every frame without Metal: those stay full
     // size.
     let scaled = quarterTurns & 3 == 0 && duo == nil && scaler != nil && Self.blitQueue != nil
+      && !gpuFailed
       && CVPixelBufferGetPixelFormatType(source) == kCVPixelFormatType_32BGRA
     if scaled, let (vw, vh) = viewSize {
       let s = min(Double(vw) / Double(w), Double(vh) / Double(h), 1)
@@ -432,8 +445,11 @@ final class SimCapture: NSObject, FlutterTexture {
       == kCVReturnSuccess, let dst = out
     else { return nil }
     if quarterTurns & 3 == 0, gpuCopy(source, to: dst) { return dst }
-    // The CPU copy below cannot scale.
-    if scaled && (w, h) != (sw, sh) { return nil }
+    // The CPU copy below cannot scale: copy this and later frames full size.
+    if scaled && (w, h) != (sw, sh) {
+      gpuFailed = true
+      return copyBuffer(source, quarterTurns: quarterTurns)
+    }
     CVPixelBufferLockBaseAddress(source, .readOnly)
     CVPixelBufferLockBaseAddress(dst, [])
     defer {
@@ -468,6 +484,8 @@ final class SimCapture: NSObject, FlutterTexture {
 
   private static let gpu = MTLCreateSystemDefaultDevice()
   private static let blitQueue = gpu?.makeCommandQueue()
+  /// A scaled GPU copy failed: frames are copied full size from then on.
+  private var gpuFailed = false
   private lazy var scaler = Self.gpu.map { MPSImageBilinearScale(device: $0) }
 
   /// Copies a BGRA frame on the GPU, scaled to `dst`'s size: a
