@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Tapping an iOS simulator element by label (through MCP or a scenario)
+  presses the element that was found, even when several share the same
+  label, instead of the first of them.
+
 ## [0.7.1] - 2026-12-13
 
 ### Fixed
@@ -66,9 +72,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Tapping an iOS simulator element by label (through MCP or a scenario)
-  presses the element that was found, even when several share the same
-  label, instead of the first of them.
 - The iOS device list no longer freezes when Xcode's simulator service
   hangs (for example after an Xcode update).
 - Starting a device recording that fails (for example an iOS simulator
