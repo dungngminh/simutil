@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An Android device's stream on macOS (over USB or Wi-Fi) recovers after
+  a decoding error (for example after the Mac wakes from sleep) instead of
+  freezing until the phone sends a full frame on its own.
+
 ## [0.7.1] - 2026-12-13
 
 ### Fixed
