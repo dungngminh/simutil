@@ -376,13 +376,15 @@ final class SimCapture: NSObject, FlutterTexture {
     if duo == nil && viewSize == nil { return }
     let key = (IOSurfaceGetID(surface), IOSurfaceGetSeed(surface), turns)
     if let lastFrame, lastFrame == key { return }
-    lastFrame = key
 
     var wrapped: Unmanaged<CVPixelBuffer>?
     guard CVPixelBufferCreateWithIOSurface(kCFAllocatorDefault, surface, nil, &wrapped)
       == kCVReturnSuccess, let source = wrapped?.takeRetainedValue(),
       let copy = copyBuffer(source, quarterTurns: turns)
     else { return }
+    // Only a copied frame counts as seen: a failed copy is tried again on
+    // the next callback rather than leaving a still screen blank.
+    lastFrame = key
 
     let (sw, sh) = (CVPixelBufferGetWidth(source), CVPixelBufferGetHeight(source))
     let size = turns & 1 == 1 ? (sh, sw) : (sw, sh)
@@ -404,8 +406,9 @@ final class SimCapture: NSObject, FlutterTexture {
     let sw = CVPixelBufferGetWidth(source), sh = CVPixelBufferGetHeight(source)
     var (w, h) = quarterTurns & 1 == 1 ? (sh, sw) : (sw, sh)
     // A Duo's 3D view draws the frame at its own size, and a turned frame
-    // is copied on the CPU: those stay full size.
-    let scaled = quarterTurns & 3 == 0 && duo == nil
+    // is copied on the CPU, as is every frame without Metal: those stay full
+    // size.
+    let scaled = quarterTurns & 3 == 0 && duo == nil && scaler != nil
       && CVPixelBufferGetPixelFormatType(source) == kCVPixelFormatType_32BGRA
     if scaled, let (vw, vh) = viewSize {
       let s = min(Double(vw) / Double(w), Double(vh) / Double(h), 1)
