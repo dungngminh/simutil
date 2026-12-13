@@ -115,9 +115,9 @@ Device _sim(String id) => Device.ios(
   type: DeviceType.simulator,
 );
 
-Device _android(String id) => Device.android(
+Device _android(String id, {String? name}) => Device.android(
   id: id,
-  name: id,
+  name: name ?? id,
   state: DeviceState.booted,
   type: DeviceType.simulator,
 );
@@ -137,7 +137,12 @@ void main() {
   setUp(() async {
     slim = _FakeSlim();
     devices = DevicesCubit(
-      android: FakeDeviceService(simulators: [_android('pixel')]),
+      android: FakeDeviceService(
+        simulators: [
+          _android('pixel'),
+          _android('emulator-5556', name: 'Tablet'),
+        ],
+      ),
       ios: FakeDeviceService(simulators: [_sim('a'), _sim('b')]),
       slim: slim,
       loadIos: true,
@@ -304,6 +309,16 @@ void main() {
   test('a device named twice runs once', () async {
     final result = await run({
       'devices': ['pixel', 'pixel'],
+      'steps': [
+        {'action': 'wait', 'ms': 1},
+      ],
+    });
+    expect(result['devices'], hasLength(1));
+  });
+
+  test('a device named by name and by id runs once', () async {
+    final result = await run({
+      'devices': ['Tablet', 'emulator-5556'],
       'steps': [
         {'action': 'wait', 'ms': 1},
       ],
