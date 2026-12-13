@@ -273,6 +273,11 @@ final class Duo3D: NSObject, FlutterTexture {
     return (texture, out)
   }
 
+  /// The multisample and depth targets are never stored (resolved or
+  /// dropped), so on Apple GPUs they live in tile memory only, not RAM.
+  private static let scratch: MTLStorageMode =
+    MTLCreateSystemDefaultDevice()?.supportsFamily(.apple7) == true ? .memoryless : .private
+
   private func render() {
     let (w, h) = size
     guard w > 0, h > 0 else { return }
@@ -290,14 +295,14 @@ final class Duo3D: NSObject, FlutterTexture {
       ms.textureType = .type2DMultisample
       ms.sampleCount = 4
       ms.usage = .renderTarget
-      ms.storageMode = .private
+      ms.storageMode = Self.scratch
       multisample = device.makeTexture(descriptor: ms)
       let dd = MTLTextureDescriptor.texture2DDescriptor(
         pixelFormat: .depth32Float, width: w, height: h, mipmapped: false)
       dd.textureType = .type2DMultisample
       dd.sampleCount = 4
       dd.usage = .renderTarget
-      dd.storageMode = .private
+      dd.storageMode = Self.scratch
       depth = device.makeTexture(descriptor: dd)
     }
     var out: CVPixelBuffer?

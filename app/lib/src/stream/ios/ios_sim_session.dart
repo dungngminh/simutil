@@ -189,6 +189,13 @@ class IosSimSession with DeviceClipboard implements DeviceSession {
     timeout: const Duration(seconds: 10),
   );
 
+  /// Frames come scaled to fit [width] x [height] pixels (never up), the
+  /// size the view takes on screen.
+  void setViewSize(int width, int height) => _channel.invokeMethod<void>(
+    'view_size',
+    {'udid': udid, 'width': width, 'height': height},
+  );
+
   @override
   void touch(TouchPhase phase, double x, double y) {
     if (_width == null || _height == null) return;

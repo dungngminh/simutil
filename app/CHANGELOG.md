@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Much lower CPU use while streaming. Closed notifications no longer keep
+  animating out of sight while another one stays open, which kept the
+  whole window redrawing at full refresh rate. iOS simulator frames are
+  now copied on the GPU, halving the CPU cost of each moving simulator
+  screen.
+- Lower memory use while streaming iOS simulators: each simulator is
+  streamed at the size it takes on screen, so a small grid tile no longer
+  keeps full-resolution frames.
+- Lower CPU and memory use overall: the window draws in standard color
+  instead of wide color (half the memory per window), Android emulator
+  frames are converted on the GPU, moving iOS simulators cost less CPU, and
+  the iPhone Duo 3D view needs about 50 MB less.
+
 ## [0.7.0] - 2026-12-13
 
 ### Added

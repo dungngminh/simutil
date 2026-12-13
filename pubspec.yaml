@@ -82,3 +82,9 @@ melos:
     check:
       description: Analyze and test the whole workspace (CI parity)
       run: dart run melos run analyze --no-select && dart run melos run test --no-select && dart run melos run test:flutter --no-select
+
+# zentoast 1.0 needs oref 2.10, which needs analyzer 14; the `test` that
+# matches flutter_test's pins still asks for analyzer <14. Drop this once a
+# Flutter release pins a newer test_api.
+dependency_overrides:
+  analyzer: ^14.4.0
