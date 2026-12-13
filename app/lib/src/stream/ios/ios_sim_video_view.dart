@@ -46,8 +46,8 @@ class _IosSimVideoViewState extends State<IosSimVideoView> {
       (box.size.width * scale * ratio).ceil(),
       (box.size.height * scale * ratio).ceil(),
     );
-    if (wanted == _sent) return;
     _resize?.cancel();
+    if (wanted == _sent) return;
     _resize = Timer(_sent == null ? Duration.zero : _settle, () {
       _sent = wanted;
       widget.session.setViewSize(wanted.$1, wanted.$2);

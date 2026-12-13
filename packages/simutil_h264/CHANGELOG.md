@@ -2,6 +2,8 @@
 
 ## 0.2.1
 
+### Changed
+
 - `SharedFrameTexture` (macOS) converts RGB888 frames to BGRA on the GPU,
   reading the shared file in place, and falls back to the CPU conversion
   when Metal is unavailable.

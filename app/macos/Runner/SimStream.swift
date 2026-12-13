@@ -408,7 +408,7 @@ final class SimCapture: NSObject, FlutterTexture {
     // A Duo's 3D view draws the frame at its own size, and a turned frame
     // is copied on the CPU, as is every frame without Metal: those stay full
     // size.
-    let scaled = quarterTurns & 3 == 0 && duo == nil && scaler != nil
+    let scaled = quarterTurns & 3 == 0 && duo == nil && scaler != nil && Self.blitQueue != nil
       && CVPixelBufferGetPixelFormatType(source) == kCVPixelFormatType_32BGRA
     if scaled, let (vw, vh) = viewSize {
       let s = min(Double(vw) / Double(w), Double(vh) / Double(h), 1)
