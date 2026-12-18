@@ -14,6 +14,14 @@ class ChangelogEntry {
 
 const List<ChangelogEntry> changelogEntries = [
   ChangelogEntry(
+    version: '1.3.1',
+    date: '2026-12-18',
+    items: [
+      'A `settings.yaml` that starts with `---` no longer gets broken on start, which used to drop the settings and every plugin.',
+      '`simutil list` warns when a platform\'s devices could not be listed instead of quietly showing none, and still lists the other platforms.',
+    ],
+  ),
+  ChangelogEntry(
     version: '1.3.0',
     date: '2026-11-21',
     items: [
