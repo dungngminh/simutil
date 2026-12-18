@@ -16,6 +16,7 @@ import 'package:simutil_app/src/devices/devices_cubit.dart';
 import 'package:simutil_app/src/di.dart';
 import 'package:simutil_app/src/logging/bloc_log.dart';
 import 'package:simutil_app/src/logging/debug_log.dart';
+import 'package:simutil_app/src/maestro/maestro_runner.dart';
 import 'package:simutil_app/src/mcp/mcp_server.dart';
 import 'package:simutil_app/src/mcp/simutil_tools.dart';
 import 'package:simutil_app/src/mcp/tools/tool_context.dart';
@@ -89,6 +90,7 @@ Future<void> main(List<String> args) async {
         adbPath: () => getIt<AndroidDeviceService>().adbPath,
         session: streams.sessionFor,
       ),
+      maestro: getIt<MaestroRunner>(),
       marks: getIt<TouchMarks>(),
       runs: getIt<ScenarioRunsCubit>(),
     ),
@@ -101,6 +103,9 @@ Future<void> main(List<String> args) async {
       log: (line, {error = false}) =>
           debugLog.add(DebugSource.mcp, line, error: error),
     ),
+    // Registered last, so quitting stops it first: no agent request may
+    // open a stream while the cubits close.
+    dispose: (server) => server.stop(),
   );
   try {
     await mcp.start();
