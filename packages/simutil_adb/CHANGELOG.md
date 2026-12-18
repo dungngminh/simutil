@@ -6,7 +6,9 @@
   Windows (new `AndroidDeviceService.emulatorStartMode`). A detached
   start gave it no console, so its `netsimd.exe` opened a visible console
   window for every emulator; now netsimd shares the emulator's hidden
-  console. Other platforms still start it detached.
+  console. Other platforms still start it detached. On Windows the Dart
+  VM then waits for the emulator before it exits: a command-line caller
+  that should return right away ends with `exit()`.
 
 ## 1.7.0
 
