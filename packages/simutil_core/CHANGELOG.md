@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0
+
+- `DeviceListException`: `DeviceService.getSimulators` /
+  `getPhysicalDevices` document throwing it when the platform tool is
+  installed but listing fails, and returning an empty list only when the
+  tooling is missing, so callers can tell a failed lookup from no devices.
+  `FakeDeviceService.listError` makes both throw it.
+
 ## 1.5.0
 
 - `DeviceClipboard`: a mixin for a `DeviceSession` that shares text with
