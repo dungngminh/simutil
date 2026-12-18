@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.2
+
+### Fixed
+
+- macOS: after a VideoToolbox decode error (for example after sleep or a
+  GPU switch) the session is rebuilt and `decode` returns true once, so the
+  caller requests a key frame, instead of the picture freezing until the
+  source sends one on its own. Delta frames still queued behind the
+  failure are skipped until that key frame, so they do not fail and ask
+  again. A frame VideoToolbox drops on purpose is not an error. A failing
+  frame no longer counts twice against the backlog.
+
 ## 0.2.1
 
 ### Changed

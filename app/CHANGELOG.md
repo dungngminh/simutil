@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An Android device's stream on macOS (over USB or Wi-Fi) recovers after
+  a decoding error (for example after the Mac wakes from sleep) instead of
+  freezing until the phone sends a full frame on its own.
 - Choosing Slim twice while the simulator reboots no longer reboots it a
   second time.
 - A stream tile no longer stays lifted when its stream closes while it is
