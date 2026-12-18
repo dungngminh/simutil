@@ -158,4 +158,37 @@ void main() {
       expect(selectedLine(tester), 'I/Test: line 8');
     }, size: const Size(100, 40));
   });
+
+  test('a hidden line leaving the buffer keeps the selection', () async {
+    final adb = await fakeAdb(
+      'for i in 1 2 3; do echo "I/Drop: line \$i"; done\n'
+      'for i in 4 5 6 7 8 9 10; do echo "I/Keep: line \$i"; done\n'
+      '${waitForGo()}\n'
+      'for i in 11 12 13; do echo "I/Keep: line \$i"; done\n'
+      'exec sleep 30',
+    );
+    await testNocterm('logcat filtered buffer', (tester) async {
+      await tester.pumpComponent(
+        LogcatDialog(
+          device: testAndroidEmulator(),
+          adbPath: adb,
+          onClose: () {},
+          maxLines: 10,
+        ),
+      );
+      await pumpUntil(tester, 'line 10');
+      // Pick a line, then filter the Drop lines out.
+      await tester.sendArrowUp();
+      await tester.sendKey(LogicalKey.slash);
+      await tester.enterText('Keep');
+      final before = selectedLine(tester);
+      expect(before, startsWith('I/Keep'));
+
+      // Lines 1-3 leave the buffer, but were not shown.
+      go();
+      await pumpUntil(tester, 'line 13');
+      expect(tester.renderToString(), contains('line 13'));
+      expect(selectedLine(tester), before);
+    }, size: const Size(100, 40));
+  });
 }
