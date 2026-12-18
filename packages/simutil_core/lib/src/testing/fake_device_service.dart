@@ -11,6 +11,7 @@ class FakeDeviceService implements DeviceService {
     this.simulators = const [],
     this.physical = const [],
     this.available = true,
+    this.listError,
   });
 
   /// Returned by [getSimulators].
@@ -21,6 +22,10 @@ class FakeDeviceService implements DeviceService {
 
   /// Returned by [isAvailable].
   bool available;
+
+  /// When set, [getSimulators] and [getPhysicalDevices] throw it instead of
+  /// listing, like a platform tool that fails.
+  DeviceListException? listError;
 
   /// Recorded [launchDevice] calls, in order.
   final List<({String deviceId, List<String> args, bool headless})> launched =
@@ -47,10 +52,16 @@ class FakeDeviceService implements DeviceService {
   Future<bool> isAvailable() async => available;
 
   @override
-  Future<List<Device>> getSimulators() async => simulators;
+  Future<List<Device>> getSimulators() async {
+    if (listError case final error?) throw error;
+    return simulators;
+  }
 
   @override
-  Future<List<Device>> getPhysicalDevices() async => physical;
+  Future<List<Device>> getPhysicalDevices() async {
+    if (listError case final error?) throw error;
+    return physical;
+  }
 
   @override
   Future<void> launchDevice({

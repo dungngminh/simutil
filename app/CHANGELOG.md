@@ -7,10 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Dark mode switch in a running device's context menu, for Android
+  emulators and phones and iOS simulators.
+
+### Changed
+
+- Scenarios now run [Maestro](https://maestro.dev) flows instead of the
+  built-in step format: pick which streamed devices to run on (or all of them)
+  and the same flow runs on them at once, in parallel. A Samples menu loads
+  ready-made example flows for Android and iOS, and the starting flow
+  matches the devices you stream. While a flow runs, each step shows beside
+  its line whether it is running, passed or failed (hover a failure for the
+  reason, per device). The devices list (a button above the editor) picks
+  where to run, shows each device's step progress, and opens one device's
+  log and steps; the eraser button clears past results. Flows an agent runs
+  show in the editor too. Needs the Maestro CLI installed.
+
 ### Fixed
 
 - Closing an iOS simulator tile while its stream is still connecting no
   longer leaves the simulator's capture running in the background.
+- Windows: recordings and screenshots of Android devices connected over
+  Wi-Fi are saved again (their name contained a `:`), and "Show in
+  Explorer" selects the file.
+- A settings file SimUtil cannot read (for example after editing it by
+  hand) is kept as `desktop-settings.json.bak` instead of being replaced
+  by the next change, which kept only that one setting.
 
 ## [0.7.1] - 2026-12-13
 
