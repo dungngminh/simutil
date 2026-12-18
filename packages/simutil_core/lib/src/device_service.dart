@@ -1,7 +1,13 @@
 import 'package:simutil_core/src/models/device.dart';
 import 'package:simutil_core/src/models/device_launch_exception.dart';
+import 'package:simutil_core/src/models/device_list_exception.dart';
 
 /// Discovers, launches, and shuts down devices for one platform.
+///
+/// [getPhysicalDevices] and [getSimulators] return an empty list when the
+/// platform tooling is not installed, and throw a [DeviceListException]
+/// when it is but listing fails, so a failed lookup does not read as every
+/// device gone.
 abstract class DeviceService {
   /// Whether the platform tooling is installed and responding.
   Future<bool> isAvailable();
