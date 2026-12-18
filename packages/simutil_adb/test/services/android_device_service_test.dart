@@ -118,6 +118,32 @@ void main() {
       expect(svc.adbPath, '/opt/homebrew/bin/adb');
     });
 
+    test('finds a Homebrew SDK on macOS when ANDROID_HOME is unset', () {
+      const sdk = '/opt/homebrew/share/android-commandlinetools';
+      final svc = AndroidDeviceService(
+        FakeCommandExec((_, _) => null),
+        environment: {'HOME': '/Users/test'},
+        fileExists: (path) => path == sdk,
+        isWindows: false,
+        isMacOS: true,
+      );
+
+      expect(svc.getAndroidHome(), sdk);
+      expect(svc.emulatorPath, '$sdk/emulator/emulator');
+    }, skip: Platform.isLinux);
+
+    test('prefers the Android Studio SDK over a Homebrew one on macOS', () {
+      final svc = AndroidDeviceService(
+        FakeCommandExec((_, _) => null),
+        environment: {'HOME': '/Users/test'},
+        fileExists: (_) => true,
+        isWindows: false,
+        isMacOS: true,
+      );
+
+      expect(svc.getAndroidHome(), '/Users/test/Library/Android/sdk');
+    }, skip: Platform.isLinux);
+
     test('finds winget adb when the SDK has none', () {
       const local = r'C:\Users\test\AppData\Local';
       final svc = AndroidDeviceService(
