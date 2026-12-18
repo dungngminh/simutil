@@ -215,8 +215,108 @@ void main() {
         listUsbmuxDevices: () async => null,
       );
 
-      expect(await service.getPhysicalDevices(), isEmpty);
+      await expectLater(
+        service.getPhysicalDevices(),
+        throwsA(isA<DeviceListException>()),
+      );
       expect(exec.calls.map((c) => c.arguments.first), contains('devicectl'));
+    });
+
+    test('no devicectl (Xcode not installed) lists nothing', () async {
+      if (!Platform.isMacOS) return;
+      final exec = FakeCommandExec(
+        (_, args) => args.first == 'devicectl'
+            ? FakeCommandExec.fail(
+                'xcrun: error: unable to find utility "devicectl"',
+                '',
+                72,
+              )
+            : null,
+      );
+      final service = IOSDeviceService(
+        exec,
+        pathExists: (_) => false,
+        listUsbmuxDevices: () async => null,
+      );
+
+      expect(await service.getPhysicalDevices(), isEmpty);
+    });
+  });
+
+  group('getSimulators', () {
+    test('throws a DeviceListException when simctl fails', () async {
+      if (!Platform.isMacOS) return;
+      final exec = FakeCommandExec(
+        (_, _) => FakeCommandExec.fail('CoreSimulatorService connection'),
+      );
+
+      await expectLater(
+        IOSDeviceService(exec).getSimulators(),
+        throwsA(
+          isA<DeviceListException>().having(
+            (e) => e.message,
+            'message',
+            'simctl list exited with 1: CoreSimulatorService connection',
+          ),
+        ),
+      );
+    });
+
+    test('throws a DeviceListException on unreadable output', () async {
+      if (!Platform.isMacOS) return;
+      final exec = FakeCommandExec((_, _) => FakeCommandExec.ok('not json'));
+
+      await expectLater(
+        IOSDeviceService(exec).getSimulators(),
+        throwsA(isA<DeviceListException>()),
+      );
+    });
+
+    test('no simctl (Xcode not installed) lists nothing', () async {
+      if (!Platform.isMacOS) return;
+      final exec = FakeCommandExec(
+        (_, _) => FakeCommandExec.fail(
+          'xcrun: error: unable to find utility "simctl"',
+          '',
+          72,
+        ),
+      );
+
+      expect(await IOSDeviceService(exec).getSimulators(), isEmpty);
+    });
+
+    test('no developer tools (invalid developer path) lists nothing', () async {
+      if (!Platform.isMacOS) return;
+      final exec = FakeCommandExec(
+        (_, _) => FakeCommandExec.fail(
+          'xcrun: error: invalid active developer path '
+          '(/Library/Developer/CommandLineTools), missing xcrun at: '
+          '/Library/Developer/CommandLineTools/usr/bin/xcrun',
+        ),
+      );
+
+      expect(await IOSDeviceService(exec).getSimulators(), isEmpty);
+    });
+
+    test('a removed Xcode still selected lists nothing', () async {
+      if (!Platform.isMacOS) return;
+      final exec = FakeCommandExec(
+        (_, _) => FakeCommandExec.fail(
+          'xcrun: error: active developer path '
+          '("/Applications/Xcode.app/Contents/Developer") does not exist',
+        ),
+      );
+
+      expect(await IOSDeviceService(exec).getSimulators(), isEmpty);
+    });
+
+    test('no xcrun lists nothing', () async {
+      if (!Platform.isMacOS) return;
+      final exec = FakeCommandExec(
+        (command, _) => throw ProcessException(command, const []),
+      );
+
+      expect(await IOSDeviceService(exec).getSimulators(), isEmpty);
     });
   });
 

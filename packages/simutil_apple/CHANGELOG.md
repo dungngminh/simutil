@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0
+
+- `IOSDeviceService.getSimulators` / `getPhysicalDevices` throw a
+  `DeviceListException` when `simctl list` or `devicectl list devices`
+  exits non-zero, times out or prints unreadable output. They used to
+  return an empty list, which read as every device gone. Without Xcode
+  (`xcrun` cannot find the tool, its developer path is invalid or gone,
+  or it is missing) they still list nothing. Needs `simutil_core` 1.6.0.
+
 ## 1.5.0
 
 - `IOSDeviceService.launchDevice` throws a `SimulatorLaunchException`

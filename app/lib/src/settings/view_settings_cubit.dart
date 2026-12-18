@@ -22,7 +22,6 @@ final class ViewSettings extends Equatable {
     this.layout = StreamLayout.grid,
     this.spotlightId,
     this.gridQuality = GridRecordQuality.standard,
-    this.framesDir,
   });
 
   /// Reads what [toJson] wrote; missing or invalid fields keep defaults.
@@ -40,7 +39,6 @@ final class ViewSettings extends Equatable {
             readField<String>(json, 'gridQuality'),
           ) ??
           defaults.gridQuality,
-      framesDir: readField<String>(json, 'framesDir'),
     );
   }
 
@@ -57,22 +55,16 @@ final class ViewSettings extends Equatable {
   /// Preset for the next grid recording.
   final GridRecordQuality gridQuality;
 
-  /// Frame pack folder (`NewFrames.json` + PNGs) for Apple Watch and iPhone
-  /// Duo frames; null uses Xcode's frames only.
-  final String? framesDir;
-
   ViewSettings copyWith({
     bool? headless,
     StreamLayout? layout,
     String? Function()? spotlightId,
     GridRecordQuality? gridQuality,
-    String? Function()? framesDir,
   }) => ViewSettings(
     headless: headless ?? this.headless,
     layout: layout ?? this.layout,
     spotlightId: spotlightId != null ? spotlightId() : this.spotlightId,
     gridQuality: gridQuality ?? this.gridQuality,
-    framesDir: framesDir != null ? framesDir() : this.framesDir,
   );
 
   Map<String, Object?> toJson() => {
@@ -80,17 +72,10 @@ final class ViewSettings extends Equatable {
     'layout': layout.name,
     'spotlightId': spotlightId,
     'gridQuality': gridQuality.name,
-    'framesDir': framesDir,
   };
 
   @override
-  List<Object?> get props => [
-    headless,
-    layout,
-    spotlightId,
-    gridQuality,
-    framesDir,
-  ];
+  List<Object?> get props => [headless, layout, spotlightId, gridQuality];
 }
 
 /// View settings, restored from and saved to [store] when given.
@@ -113,9 +98,6 @@ class ViewSettingsCubit extends CubitSignal<ViewSettings> {
 
   void setGridQuality(GridRecordQuality quality) =>
       emit(stateValue.copyWith(gridQuality: quality));
-
-  void setFramesDir(String? dir) =>
-      emit(stateValue.copyWith(framesDir: () => dir));
 
   void setLayout(StreamLayout layout) =>
       emit(stateValue.copyWith(layout: layout));

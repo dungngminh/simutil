@@ -73,7 +73,8 @@ final class DeviceSettings extends Equatable {
   final String? cameraBack;
   final String? cameraFront;
 
-  /// Colour of a frame-pack frame (see `FramePack`); null is its first.
+  /// Colour of an Apple Watch or iPhone frame (see `FramePack`,
+  /// `IphoneBezels`); null is the frame's default.
   final String? frameColor;
 
   DeviceSettings copyWith({

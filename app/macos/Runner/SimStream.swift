@@ -10,6 +10,8 @@ import Cocoa
 import CoreVideo
 import FlutterMacOS
 import IOSurface
+import Metal
+import MetalPerformanceShaders
 
 // MARK: - Private frameworks
 
@@ -162,8 +164,17 @@ final class SimCapture: NSObject, FlutterTexture {
   private var onFrame3D: (() -> Void)?
 
   func setOnFrame3D(_ callback: (() -> Void)?) {
-    queue.async { self.onFrame3D = callback }
+    queue.async {
+      self.onFrame3D = callback
+      // The panel turn depends on it (see capture).
+      self.capture()
+    }
   }
+
+  /// An iPhone Duo turned: clockwise quarter turns of the device from
+  /// portrait (see [DuoBridge.deviceTurns]).
+  var onDuoTurns: ((Int) -> Void)?
+  private var lastDuoTurns: Int?
 
   /// Set before [start] for an iPhone Duo: the capture then follows the lit
   /// panel and turns it upright.
@@ -180,11 +191,30 @@ final class SimCapture: NSObject, FlutterTexture {
     return panelValue.map { ($0, duo?.quarterTurns($0) ?? 0) }
   }
 
-  /// Pixel size of the last frame (after rotation).
+  /// Pixel size of the screen (after rotation); frames may be smaller,
+  /// scaled to [setViewSize].
   var size: (Int, Int)? {
     lock.lock()
     defer { lock.unlock() }
-    return latest.map { (CVPixelBufferGetWidth($0), CVPixelBufferGetHeight($0)) }
+    return fullSize
+  }
+  /// Under `lock`.
+  private var fullSize: (Int, Int)?
+
+  /// Capture queue: the largest frame the view shows, in pixels.
+  private var viewSize: (Int, Int)?
+
+  /// Scales later frames to fit `width` x `height` pixels (never up): a
+  /// grid tile needs a fraction of the screen's pixels, and each frame in
+  /// flight is a buffer of that size.
+  func setViewSize(_ width: Int, _ height: Int) {
+    queue.async { [self] in
+      let size = width > 0 && height > 0 ? (width, height) : nil
+      if size?.0 == viewSize?.0 && size?.1 == viewSize?.1 { return }
+      viewSize = size
+      lastFrame = nil
+      capture()
+    }
   }
 
   func start(device: NSObject) throws {
@@ -230,7 +260,10 @@ final class SimCapture: NSObject, FlutterTexture {
       unsafeBitCast(desc, to: FramebufferDescriptor.self).registerScreenCallbacks(
         uuid: uuid, callbackQueue: queue,
         frameCallback: { [weak self] in self?.capture() },
-        surfacesChangedCallback: { [weak self] in self?.capture() },
+        surfacesChangedCallback: { [weak self] in
+          self?.surfaces = nil
+          self?.capture()
+        },
         propertiesChangedCallback: { [weak self] in self?.orientationChanged() })
       descriptors.append((desc, uuid))
     }
@@ -242,7 +275,8 @@ final class SimCapture: NSObject, FlutterTexture {
   }
 
   private func orientationChanged() {
-    guard let value = descriptors.lazy.compactMap({ SimFrameworks.uiOrientation($0.0) }).first,
+    // A Duo reports its turns per panel (onDuoTurns).
+    guard duo == nil, let value = descriptors.lazy.compactMap({ SimFrameworks.uiOrientation($0.0) }).first,
       value != lastOrientation
     else { return }
     lastOrientation = value
@@ -255,17 +289,21 @@ final class SimCapture: NSObject, FlutterTexture {
       desc.perform(sel, with: uuid)
     }
     descriptors.removeAll()
+    surfaces = nil
   }
 
   /// The device's own display; Xcode 27 Device Hub may also publish a large
   /// presentation surface, so match the native size before falling back to
   /// the largest live surface.
+  /// The displays' surfaces, read again when the simulator says they
+  /// changed: each read is a synchronous XPC call per display, which cost
+  /// more than the frame copy when done per frame. A new frame shows in the
+  /// surface's seed.
+  private var surfaces: [IOSurface]?
+
   private func currentSurface() -> IOSurface? {
-    let surfSel = NSSelectorFromString("framebufferSurface")
-    let surfaces: [IOSurface] = descriptors.compactMap { desc, _ in
-      guard let obj = desc.perform(surfSel)?.takeUnretainedValue() else { return nil }
-      return unsafeBitCast(obj, to: IOSurface.self)
-    }.filter { IOSurfaceGetWidth($0) > 0 && IOSurfaceGetHeight($0) > 0 }
+    let surfaces = self.surfaces ?? readSurfaces()
+    self.surfaces = surfaces.isEmpty ? nil : surfaces
     if duo != nil { return duoSurface(surfaces) }
     if let expected = expectedSize {
       let w = Int(expected.width.rounded()), h = Int(expected.height.rounded())
@@ -277,6 +315,14 @@ final class SimCapture: NSObject, FlutterTexture {
       }
     }
     return surfaces.max { IOSurfaceGetWidth($0) * IOSurfaceGetHeight($0) < IOSurfaceGetWidth($1) * IOSurfaceGetHeight($1) }
+  }
+
+  private func readSurfaces() -> [IOSurface] {
+    let surfSel = NSSelectorFromString("framebufferSurface")
+    return descriptors.compactMap { desc, _ in
+      guard let obj = desc.perform(surfSel)?.takeUnretainedValue() else { return nil }
+      return unsafeBitCast(obj, to: IOSurface.self)
+    }.filter { IOSurfaceGetWidth($0) > 0 && IOSurfaceGetHeight($0) > 0 }
   }
 
   /// The lit Duo panel; when both look lit (or dark), the one that changed
@@ -312,34 +358,75 @@ final class SimCapture: NSObject, FlutterTexture {
     // A Duo panel drawn before its rotation is known would show sideways
     // in the wrong frame for a moment.
     if let duo, let panel = shownPanel?.0, !duo.knowsRotation(panel) { return }
-    let turns = shownPanel?.1 ?? 0
+    var turns = shownPanel?.1 ?? 0
+    if let (panel, panelTurns) = shownPanel {
+      // The device's turn, not the lit panel's: folding onto a panel whose
+      // UI stays portrait would otherwise flip the 3D view on the hinge.
+      let relative = duo?.deviceTurns ?? (panelTurns - panel.portraitTurns) & 3
+      if relative != lastDuoTurns {
+        lastDuoTurns = relative
+        onDuoTurns?(relative)
+      }
+      // The 3D model's screen shows the panel as held in portrait; the
+      // view around it turns instead.
+      if onFrame3D != nil { turns = panel.portraitTurns }
+    }
+    let (sw, sh) = (IOSurfaceGetWidth(surface), IOSurfaceGetHeight(surface))
+    let size = turns & 1 == 1 ? (sh, sw) : (sw, sh)
+    // Until the view tells its size a frame would be full size, and the
+    // buffers it leaves behind outlive the pool. The size still goes out:
+    // without a known screen size it is what shows the view, which then
+    // tells its size, and setViewSize captures again.
+    if duo == nil && viewSize == nil {
+      report(size)
+      return
+    }
     let key = (IOSurfaceGetID(surface), IOSurfaceGetSeed(surface), turns)
     if let lastFrame, lastFrame == key { return }
-    lastFrame = key
 
     var wrapped: Unmanaged<CVPixelBuffer>?
     guard CVPixelBufferCreateWithIOSurface(kCFAllocatorDefault, surface, nil, &wrapped)
       == kCVReturnSuccess, let source = wrapped?.takeRetainedValue(),
       let copy = copyBuffer(source, quarterTurns: turns)
     else { return }
+    // Only a copied frame counts as seen: a failed copy is tried again on
+    // the next callback rather than leaving a still screen blank.
+    lastFrame = key
 
-    let size = (CVPixelBufferGetWidth(copy), CVPixelBufferGetHeight(copy))
     lock.lock()
-    let sizeChanged = latest.map { (CVPixelBufferGetWidth($0), CVPixelBufferGetHeight($0)) != size } ?? true
     latest = copy
     fresh = true
     lock.unlock()
     frames += 1
-    if sizeChanged { onSize?(size.0, size.1) }
+    report(size)
     onFrame?()
     onFrame3D?()
+  }
+
+  /// Sends [size], the screen's size after rotation, when it changed.
+  private func report(_ size: (Int, Int)) {
+    lock.lock()
+    let changed = fullSize.map { $0 != size } ?? true
+    fullSize = size
+    lock.unlock()
+    if changed { onSize?(size.0, size.1) }
   }
 
   /// The source surface is recycled by the simulator, so deep-copy it into
   /// a pooled BGRA buffer Flutter can hold on to.
   private func copyBuffer(_ source: CVPixelBuffer, quarterTurns: Int = 0) -> CVPixelBuffer? {
     let sw = CVPixelBufferGetWidth(source), sh = CVPixelBufferGetHeight(source)
-    let (w, h) = quarterTurns & 1 == 1 ? (sh, sw) : (sw, sh)
+    var (w, h) = quarterTurns & 1 == 1 ? (sh, sw) : (sw, sh)
+    // A Duo's 3D view draws the frame at its own size, and a turned frame
+    // is copied on the CPU, as is every frame without Metal: those stay full
+    // size.
+    let scaled = quarterTurns & 3 == 0 && duo == nil && scaler != nil && Self.blitQueue != nil
+      && !gpuFailed
+      && CVPixelBufferGetPixelFormatType(source) == kCVPixelFormatType_32BGRA
+    if scaled, let (vw, vh) = viewSize {
+      let s = min(Double(vw) / Double(w), Double(vh) / Double(h), 1)
+      (w, h) = (max(1, Int((Double(w) * s).rounded())), max(1, Int((Double(h) * s).rounded())))
+    }
     if pool == nil || poolSize != (w, h) {
       let attrs: [String: Any] = [
         kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
@@ -350,11 +437,19 @@ final class SimCapture: NSObject, FlutterTexture {
       ]
       CVPixelBufferPoolCreate(kCFAllocatorDefault, nil, attrs as CFDictionary, &pool)
       poolSize = (w, h)
+      // Let the old pool's buffers go.
+      textures.removeAll()
     }
     var out: CVPixelBuffer?
     guard let pool, CVPixelBufferPoolCreatePixelBuffer(kCFAllocatorDefault, pool, &out)
       == kCVReturnSuccess, let dst = out
     else { return nil }
+    if quarterTurns & 3 == 0, gpuCopy(source, to: dst) { return dst }
+    // The CPU copy below cannot scale: copy this and later frames full size.
+    if scaled && (w, h) != (sw, sh) {
+      gpuFailed = true
+      return copyBuffer(source, quarterTurns: quarterTurns)
+    }
     CVPixelBufferLockBaseAddress(source, .readOnly)
     CVPixelBufferLockBaseAddress(dst, [])
     defer {
@@ -387,6 +482,60 @@ final class SimCapture: NSObject, FlutterTexture {
     return dst
   }
 
+  private static let gpu = MTLCreateSystemDefaultDevice()
+  private static let blitQueue = gpu?.makeCommandQueue()
+  /// A scaled GPU copy failed: frames are copied full size from then on.
+  private var gpuFailed = false
+  private lazy var scaler = Self.gpu.map { MPSImageBilinearScale(device: $0) }
+
+  /// Copies a BGRA frame on the GPU, scaled to `dst`'s size: a
+  /// full-resolution `memcpy` per frame costs a CPU core's worth of memory
+  /// bandwidth at 60 fps. False when the frame is not plain BGRA or Metal is
+  /// unavailable; the caller then copies on the CPU.
+  private func gpuCopy(_ source: CVPixelBuffer, to dst: CVPixelBuffer) -> Bool {
+    guard let device = Self.gpu, let queue = Self.blitQueue,
+      CVPixelBufferGetPixelFormatType(source) == kCVPixelFormatType_32BGRA,
+      let from = CVPixelBufferGetIOSurface(source)?.takeUnretainedValue(),
+      let to = CVPixelBufferGetIOSurface(dst)?.takeUnretainedValue()
+    else { return false }
+    guard let src = texture(from, device), let out = texture(to, device),
+      let buffer = queue.makeCommandBuffer()
+    else { return false }
+    if (src.width, src.height) == (out.width, out.height) {
+      guard let blit = buffer.makeBlitCommandEncoder() else { return false }
+      blit.copy(from: src, to: out)
+      blit.endEncoding()
+    } else {
+      guard let scaler else { return false }
+      scaler.encode(commandBuffer: buffer, sourceTexture: src, destinationTexture: out)
+    }
+    buffer.commit()
+    // The simulator recycles the source surface: finish before it does.
+    buffer.waitUntilCompleted()
+    return buffer.status == .completed
+  }
+
+  /// Textures over the simulator's framebuffers and the pool's buffers, by
+  /// surface id: wrapping a surface costs more than the copy itself. A
+  /// cached texture keeps its surface (and so its id) alive.
+  private var textures: [IOSurfaceID: MTLTexture] = [:]
+
+  private func texture(_ surface: IOSurface, _ device: MTLDevice) -> MTLTexture? {
+    let id = IOSurfaceGetID(surface)
+    let (w, h) = (IOSurfaceGetWidth(surface), IOSurfaceGetHeight(surface))
+    if let texture = textures[id], texture.width == w, texture.height == h { return texture }
+    // ponytail: a few live surfaces at a time; a full map means they
+    // churned, so start over rather than track which are gone.
+    if textures.count >= 8 { textures.removeAll() }
+    let desc = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false)
+    // The scaler writes the pool's buffers from a shader.
+    desc.usage = [.shaderRead, .shaderWrite]
+    let texture = device.makeTexture(descriptor: desc, iosurface: surface, plane: 0)
+    textures[id] = texture
+    return texture
+  }
+
   /// The last frame, for the iPhone Duo 3D view.
   var latestBuffer: CVPixelBuffer? {
     lock.lock()
@@ -415,6 +564,7 @@ final class SimCapture: NSObject, FlutterTexture {
       onOrientation = nil
       onFrame3D = nil
       io = nil
+      textures.removeAll()
     }
   }
 }
@@ -967,11 +1117,13 @@ struct SimStreamError: LocalizedError {
 /// `simutil/ios_stream` channel: start(udid) → {textureId, width, height},
 /// chrome(udid, model?) → device frame (of a hardware model when given),
 /// stop(udid), touch(udid, phase, x, y), press(udid, button),
-/// hinge(udid, angle) on an iPhone Duo (start then also returns duo, hinge),
+/// hinge(udid, angle) and rotate(udid, direction) on an iPhone Duo (start
+/// then also returns duo, hinge),
 /// frames(udid) → frames shown.
 /// Pushed back: `size` (framebuffer size changes) and `orientation`
 /// (udid, orientation: the UI orientation, 1 portrait, 2 upside down,
-/// 3 landscape left, 4 landscape right).
+/// 3 landscape left, 4 landscape right; on an iPhone Duo instead turns: the
+/// device's clockwise quarter turns from portrait).
 final class SimStreamPlugin: NSObject, FlutterPlugin {
   private let textures: FlutterTextureRegistry
   private let channel: FlutterMethodChannel
@@ -1043,6 +1195,16 @@ final class SimStreamPlugin: NSObject, FlutterPlugin {
       let open = session.capture.shownPanel?.0 == .inner
       duo.hinge(to: args["angle"] as? Double ?? 180, from: open ? 180 : 0)
       result(nil)
+    case "rotate":
+      guard let duo = sessions[udid]?.duo else {
+        return result(FlutterError(code: "rotate", message: "Not an iPhone Duo", details: nil))
+      }
+      do {
+        try duo.rotate(right: args["direction"] as? String == "right")
+        result(nil)
+      } catch {
+        result(FlutterError(code: "rotate", message: error.localizedDescription, details: nil))
+      }
     case "chrome":
       // A real device's frame comes from the simulator type of its model.
       if let model = args["model"] as? String {
@@ -1055,6 +1217,9 @@ final class SimStreamPlugin: NSObject, FlutterPlugin {
       result(nil)
     case "frames":
       result(sessions[udid]?.capture.framesShown ?? 0)
+    case "view_size":
+      sessions[udid]?.capture.setViewSize(args["width"] as? Int ?? 0, args["height"] as? Int ?? 0)
+      result(nil)
     case "type":
       guard let hid = sessions[udid]?.hid else {
         return result(FlutterError(code: "type", message: "No input for \(udid)", details: nil))
@@ -1128,6 +1293,11 @@ final class SimStreamPlugin: NSObject, FlutterPlugin {
     capture.onSize = { [weak self] w, h in
       DispatchQueue.main.async {
         self?.channel.invokeMethod("size", arguments: ["udid": udid, "width": w, "height": h])
+      }
+    }
+    capture.onDuoTurns = { [weak self] turns in
+      DispatchQueue.main.async {
+        self?.channel.invokeMethod("orientation", arguments: ["udid": udid, "turns": turns])
       }
     }
     capture.onOrientation = { [weak self] value in

@@ -1,0 +1,717 @@
+{
+  "352": {
+    "name": "Watch Series 7 41",
+    "x": "35",
+    "y": "159",
+    "physicalHeight": 55.4
+  },
+  "396": {
+    "name": "Watch Series 7 45",
+    "x": "39",
+    "y": "179",
+    "physicalHeight": 60.5
+  },
+  "410": {
+    "name": "Watch Ultra 2024",
+    "colors": "yes",
+    "x": "62",
+    "y": "214",
+    "physicalHeight": 68.9
+  },
+  "422": {
+    "name": "Watch Ultra 3",
+    "colors": "yes",
+    "x": "55",
+    "y": "206",
+    "physicalHeight": 70.4
+  },
+  "750": {
+    "name": "iPhone 8 and 2020 SE",
+    "x": "60",
+    "y": "219",
+    "physicalHeight": 138.4
+  },
+  "1170": {
+    "name": "iPhone 12-13 Pro Portrait",
+    "x": "74",
+    "y": "63",
+    "physicalHeight": 146.7
+  },
+  "1179": {
+    "name": "iPhone 16 Portrait",
+    "mask": "yes",
+    "colors": "yes",
+    "x": "67",
+    "y": "60",
+    "physicalHeight": 147.6
+  },
+  "1206": {
+    "name": "iPhone 17 Portrait",
+    "mask": "yes",
+    "colors": "yes",
+    "x": "53",
+    "y": "43",
+    "physicalHeight": 147.7
+  },
+  "1260": {
+    "name": "iPhone Air Portrait",
+    "mask": "yes",
+    "colors": "yes",
+    "x": "55",
+    "y": "46",
+    "physicalHeight": 155.0
+  },
+  "1284": {
+    "name": "iPhone 12-13 Pro Max Portrait",
+    "mask": "yes",
+    "x": "73",
+    "y": "63",
+    "physicalHeight": 160.8
+  },
+  "1290": {
+    "name": "iPhone 16 Plus Portrait",
+    "mask": "yes",
+    "colors": "yes",
+    "x": "68",
+    "y": "60",
+    "physicalHeight": 160.9
+  },
+  "1320": {
+    "name": "iPhone 17 Pro Max Portrait",
+    "mask": "yes",
+    "colors": "yes",
+    "x": "54",
+    "y": "46",
+    "physicalHeight": 163.0
+  },
+  "1488": {
+    "name": "iPad mini 2021 Portrait",
+    "x": "121",
+    "y": "125",
+    "physicalHeight": 195.4
+  },
+  "1620": {
+    "name": "iPad 2021 Portrait",
+    "x": "97",
+    "y": "225",
+    "physicalHeight": 250.6
+  },
+  "1640": {
+    "name": "iPad Air 2020 Portrait",
+    "x": "108",
+    "y": "114",
+    "physicalHeight": 247.6
+  },
+  "1668": {
+    "overlap": {
+      "2388": {
+        "name": "iPad Pro 2018-2021 11 Portrait",
+        "x": "94",
+        "y": "99",
+        "physicalHeight": 247.6
+      },
+      "2420": {
+        "name": "iPad Pro 2024 11 Portrait",
+        "x": "92",
+        "y": "95",
+        "physicalHeight": 249.7
+      }
+    }
+  },
+  "1908": {
+    "name": "iPad Air 2020 Portrait",
+    "resizeWidth": 1640,
+    "x": "108",
+    "y": "114",
+    "physicalHeight": 247.6
+  },
+  "1940": {
+    "name": "iPad Pro 2024 11 Portrait",
+    "resizeWidth": 1668,
+    "x": "92",
+    "y": "95",
+    "physicalHeight": 249.7
+  },
+  "2048": {
+    "name": "iPad Pro 2018-2021 Portrait",
+    "x": "96",
+    "y": "100",
+    "physicalHeight": 280.6
+  },
+  "2064": {
+    "overlap": {
+      "2752": {
+        "name": "iPad Pro 2024 13 Portrait",
+        "x": "93",
+        "y": "95",
+        "physicalHeight": 281.6
+      }
+    }
+  },
+  "2160": {
+    "name": "iPad 2021 Landscape",
+    "x": "224",
+    "y": "97",
+    "physicalHeight": 174.1
+  },
+  "2266": {
+    "name": "iPad mini 2021 Landscape",
+    "x": "125",
+    "y": "120",
+    "physicalHeight": 134.8
+  },
+  "2360": {
+    "name": "iPad Air 2020 Landscape",
+    "x": "114",
+    "y": "115",
+    "physicalHeight": 178.5
+  },
+  "2384": {
+    "name": "iPad Pro 2018-2021 Portrait",
+    "resizeWidth": 2048,
+    "x": "96",
+    "y": "100",
+    "physicalHeight": 280.6
+  },
+  "2388": {
+    "name": "iPad Pro 2018-2021 11 Landscape",
+    "x": "99",
+    "y": "98",
+    "physicalHeight": 178.5
+  },
+  "2400": {
+    "name": "iPad Pro 2024 13 Portrait",
+    "resizeWidth": 2064,
+    "x": "93",
+    "y": "95",
+    "physicalHeight": 281.6
+  },
+  "2408": {
+    "name": "MacBook Neo",
+    "colors": "yes",
+    "mask": "yes",
+    "x": "292",
+    "y": "81",
+    "physicalHeight": 223.0
+  },
+  "2420": {
+    "name": "iPad Pro 2024 11 Landscape",
+    "x": "95",
+    "y": "95",
+    "physicalHeight": 177.5
+  },
+  "2436": {
+    "name": "iPhone 12-13 mini Landscape",
+    "resizeWidth": 2340,
+    "x": "62",
+    "y": "70",
+    "physicalHeight": 64.2
+  },
+  "2532": {
+    "name": "iPhone 12-13 Pro Landscape",
+    "x": "63",
+    "y": "72",
+    "physicalHeight": 71.5
+  },
+  "2556": {
+    "name": "iPhone 16 Landscape",
+    "mask": "yes",
+    "colors": "yes",
+    "x": "59",
+    "y": "68",
+    "physicalHeight": 71.6
+  },
+  "2560": {
+    "name": "MacBook Pro 13",
+    "x": "396",
+    "y": "129",
+    "physicalHeight": 252.9
+  },
+  "2622": {
+    "name": "iPhone 17 Landscape",
+    "mask": "yes",
+    "colors": "yes",
+    "x": "43",
+    "y": "52",
+    "physicalHeight": 71.8
+  },
+  "2732": {
+    "name": "iPad Pro 2018-2021 Landscape",
+    "x": "100",
+    "y": "101",
+    "physicalHeight": 214.9
+  },
+  "2736": {
+    "name": "iPhone Air Landscape",
+    "mask": "yes",
+    "colors": "yes",
+    "x": "46",
+    "y": "55",
+    "physicalHeight": 72.0
+  },
+  "2746": {
+    "name": "iPad Air 2020 Landscape",
+    "resizeWidth": 2360,
+    "x": "114",
+    "y": "115",
+    "physicalHeight": 178.5
+  },
+  "2752": {
+    "name": "iPad Pro 2024 13 Landscape",
+    "x": "95",
+    "y": "93",
+    "physicalHeight": 215.5
+  },
+  "2778": {
+    "name": "iPhone 12-13 Pro Max Landscape",
+    "mask": "yes",
+    "x": "62",
+    "y": "70",
+    "physicalHeight": 78.1
+  },
+  "2796": {
+    "name": "iPhone 16 Plus Landscape",
+    "mask": "yes",
+    "colors": "yes",
+    "x": "60",
+    "y": "68",
+    "physicalHeight": 77.8
+  },
+  "2816": {
+    "overlap": {
+      "1940": {
+        "name": "iPad Pro 2024 11 Landscape",
+        "resizeWidth": 2420,
+        "x": "95",
+        "y": "95",
+        "physicalHeight": 177.5
+      },
+      "1762": {
+        "name": "MacBook Neo",
+        "colors": "yes",
+        "mask": "yes",
+        "resizeWidth": 2408,
+        "x": "292",
+        "y": "81",
+        "physicalHeight": 223.0
+      }
+    }
+  },
+  "2868": {
+    "name": "iPhone 17 Pro Max Landscape",
+    "mask": "yes",
+    "colors": "yes",
+    "x": "46",
+    "y": "54",
+    "physicalHeight": 77.6
+  },
+  "2880": {
+    "name": "MacBook Air 2020",
+    "resizeWidth": 2560,
+    "x": "620",
+    "y": "652",
+    "overlap": {
+      "1864": {
+        "name": "MacBook Air M5 15",
+        "colors": "yes",
+        "x": "317",
+        "y": "59",
+        "physicalHeight": 260.5
+      }
+    }
+  },
+  "2940": {
+    "name": "MacBook Air M5 13",
+    "colors": "yes",
+    "resizeWidth": 2560,
+    "x": "323",
+    "y": "61",
+    "physicalHeight": 253.4
+  },
+  "3024": {
+    "overlap": {
+      "1964": {
+        "name": "MacBook Pro M5 14",
+        "colors": "yes",
+        "x": "391",
+        "y": "56",
+        "physicalHeight": 254.1
+      },
+      "1986": {
+        "name": "MacBook Pro PROLED 14",
+        "x": "320",
+        "y": "46",
+        "mask": "yes",
+        "colors": "yes",
+        "physicalHeight": 248.5
+      }
+    }
+  },
+  "3180": {
+    "name": "iPad Pro 2018-2021 Landscape",
+    "resizeWidth": 2732,
+    "x": "100",
+    "y": "101",
+    "physicalHeight": 214.9
+  },
+  "3200": {
+    "name": "iPad Pro 2024 13 Landscape",
+    "resizeWidth": 2752,
+    "x": "95",
+    "y": "93",
+    "physicalHeight": 215.5
+  },
+  "3360": {
+    "name": "MacBook Air 2020",
+    "resizeWidth": 2560,
+    "x": "370",
+    "y": "123",
+    "physicalHeight": 335.7
+  },
+  "3420": {
+    "name": "MacBook Air M5 13",
+    "colors": "yes",
+    "resizeWidth": 2560,
+    "x": "323",
+    "y": "61",
+    "physicalHeight": 253.4
+  },
+  "3456": {
+    "name": "MacBook Pro M5 16",
+    "colors": "yes",
+    "x": "382",
+    "y": "56",
+    "physicalHeight": 284.0
+  },
+  "3600": {
+    "name": "MacBook Pro M5 14",
+    "colors": "yes",
+    "resizeWidth": 3024,
+    "x": "391",
+    "y": "56",
+    "physicalHeight": 254.1
+  },
+  "4112": {
+    "name": "MacBook Pro M5 16",
+    "colors": "yes",
+    "resizeWidth": 3456,
+    "x": "382",
+    "y": "56",
+    "physicalHeight": 284.0
+  },
+  "4480": {
+    "name": "iMac M4",
+    "colors": "yes",
+    "x": "119",
+    "y": "118",
+    "physicalHeight": 461.1
+  },
+  "5120": {
+    "name": "Studio Display",
+    "colors": "yes",
+    "x": "119",
+    "y": "118",
+    "physicalHeight": 478.1
+  },
+  "variants": {
+    "iPhone 17 Pro Portrait": {
+      "name": "iPhone 17 Pro Portrait",
+      "mask": "yes",
+      "colors": "yes",
+      "x": "56",
+      "y": "48",
+      "physicalHeight": 149.6
+    },
+    "iPhone 17 Pro Landscape": {
+      "name": "iPhone 17 Pro Landscape",
+      "mask": "yes",
+      "colors": "yes",
+      "x": "48",
+      "y": "56",
+      "physicalHeight": 71.5
+    },
+    "iPhone 17 Pro Max Portrait": {
+      "name": "iPhone 17 Pro Max Portrait",
+      "mask": "yes",
+      "colors": "yes",
+      "x": "54",
+      "y": "46",
+      "physicalHeight": 163.0
+    },
+    "iPhone 17 Pro Max Landscape": {
+      "name": "iPhone 17 Pro Max Landscape",
+      "mask": "yes",
+      "colors": "yes",
+      "x": "46",
+      "y": "54",
+      "physicalHeight": 77.6
+    },
+    "iPhone 16 Pro Portrait": {
+      "name": "iPhone 16 Pro Portrait",
+      "mask": "yes",
+      "colors": "yes",
+      "x": "52",
+      "y": "44",
+      "physicalHeight": 149.6
+    },
+    "iPhone 16 Pro Landscape": {
+      "name": "iPhone 16 Pro Landscape",
+      "mask": "yes",
+      "colors": "yes",
+      "x": "45",
+      "y": "52",
+      "physicalHeight": 71.5
+    },
+    "iPhone 16 Pro Max Portrait": {
+      "name": "iPhone 16 Pro Max Portrait",
+      "mask": "yes",
+      "colors": "yes",
+      "x": "53",
+      "y": "45",
+      "physicalHeight": 163.0
+    },
+    "iPhone 16 Pro Max Landscape": {
+      "name": "iPhone 16 Pro Max Landscape",
+      "mask": "yes",
+      "colors": "yes",
+      "x": "44",
+      "y": "53",
+      "physicalHeight": 77.6
+    },
+    "iPhone 15 Pro Portrait": {
+      "name": "iPhone 15 Pro Portrait",
+      "mask": "yes",
+      "x": "58",
+      "y": "50",
+      "physicalHeight": 146.6
+    },
+    "iPhone 15 Pro Landscape": {
+      "name": "iPhone 15 Pro Landscape",
+      "mask": "yes",
+      "x": "50",
+      "y": "56",
+      "physicalHeight": 70.6
+    },
+    "iPhone 15 Pro Max Portrait": {
+      "name": "iPhone 15 Pro Max Portrait",
+      "mask": "yes",
+      "x": "57",
+      "y": "50",
+      "physicalHeight": 159.9
+    },
+    "iPhone 15 Pro Max Landscape": {
+      "name": "iPhone 15 Pro Max Landscape",
+      "mask": "yes",
+      "x": "50",
+      "y": "57",
+      "physicalHeight": 76.7
+    },
+    "MacBook Pro 2021 14": {
+      "name": "MacBook Pro 2021 14",
+      "resizeWidth": 3024,
+      "x": "390",
+      "y": "55",
+      "physicalHeight": 254.1
+    },
+    "MacBook Pro 2021 16": {
+      "name": "MacBook Pro 2021 16",
+      "resizeWidth": 3456,
+      "x": "382",
+      "y": "57",
+      "physicalHeight": 284.0
+    },
+    "MacBook Air 2022": {
+      "name": "MacBook Air 2022",
+      "resizeWidth": 2560,
+      "x": "325",
+      "y": "66",
+      "physicalHeight": 237.6
+    },
+    "Watch Series 10 42": {
+      "name": "Watch Series 10 42",
+      "mask": "yes",
+      "x": "36",
+      "y": "159",
+      "physicalHeight": 42.9
+    },
+    "Watch Series 10 46": {
+      "name": "Watch Series 10 46",
+      "mask": "yes",
+      "x": "41",
+      "y": "176",
+      "physicalHeight": 46.4
+    },
+    "Studio Display XDR": {
+      "name": "Studio Display XDR",
+      "colors": "yes",
+      "x": "119",
+      "y": "118",
+      "physicalHeight": 478.1
+    },
+    "iPhone 18 Pro Portrait": {
+      "name": "iPhone 18 Pro Portrait",
+      "mask": "yes",
+      "colors": "yes",
+      "x": "56",
+      "y": "48",
+      "physicalHeight": 150.0
+    },
+    "iPhone 18 Pro Landscape": {
+      "name": "iPhone 18 Pro Landscape",
+      "mask": "yes",
+      "colors": "yes",
+      "x": "48",
+      "y": "56",
+      "physicalHeight": 71.9
+    },
+    "iPhone 18 Pro Max Portrait": {
+      "name": "iPhone 18 Pro Max Portrait",
+      "mask": "yes",
+      "colors": "yes",
+      "x": "54",
+      "y": "46",
+      "physicalHeight": 163.4
+    },
+    "iPhone 18 Pro Max Landscape": {
+      "name": "iPhone 18 Pro Max Landscape",
+      "mask": "yes",
+      "colors": "yes",
+      "x": "46",
+      "y": "55",
+      "physicalHeight": 78.0
+    },
+    "iPhone Duo Outer Open": {
+      "name": "iPhone Duo Outer Open",
+      "x": "1540",
+      "y": "57",
+      "mask": "yes",
+      "colors": "yes",
+      "physicalHeight": 117.8
+    },
+    "Watch Ultra 4": {
+      "name": "Watch Ultra 4",
+      "colors": "yes",
+      "x": "55",
+      "y": "206",
+      "physicalHeight": 72.1
+    }
+  },
+  "416": {
+    "name": "Watch Series 11 46",
+    "colors": "yes",
+    "x": "41",
+    "y": "183",
+    "mask": "yes",
+    "physicalHeight": 61.3
+  },
+  "374": {
+    "name": "Watch Series 11 42",
+    "colors": "yes",
+    "x": "37",
+    "y": "165",
+    "mask": "yes",
+    "physicalHeight": 55.4
+  },
+  "1398": {
+    "overlap": {
+      "2034": {
+        "name": "iPhone Duo Outer Portrait",
+        "x": "77",
+        "y": "56",
+        "mask": "yes",
+        "colors": "yes",
+        "physicalHeight": 117.8
+      }
+    }
+  },
+  "2034": {
+    "overlap": {
+      "1398": {
+        "name": "iPhone Duo Outer Landscape",
+        "x": "56",
+        "y": "56",
+        "mask": "yes",
+        "colors": "yes",
+        "physicalHeight": 84.1
+      }
+    }
+  },
+  "2007": {
+    "overlap": {
+      "2853": {
+        "name": "iPhone Duo Inner Portrait",
+        "x": "70",
+        "y": "70",
+        "mask": "yes",
+        "colors": "yes",
+        "physicalHeight": 164.6,
+        "resizeWidth": "2007",
+        "resizeHeight": "2853"
+      }
+    }
+  },
+  "1878": {
+    "overlap": {
+      "2670": {
+        "name": "iPhone Duo Inner Portrait",
+        "x": "70",
+        "y": "70",
+        "mask": "yes",
+        "colors": "yes",
+        "physicalHeight": 164.6,
+        "resizeWidth": "2007",
+        "resizeHeight": "2853"
+      }
+    }
+  },
+  "2853": {
+    "overlap": {
+      "2007": {
+        "name": "iPhone Duo Inner Landscape",
+        "x": "62",
+        "y": "70",
+        "mask": "yes",
+        "colors": "yes",
+        "physicalHeight": 117.8,
+        "resizeWidth": "2853",
+        "resizeHeight": "2007"
+      }
+    }
+  },
+  "2670": {
+    "overlap": {
+      "1878": {
+        "name": "iPhone Duo Inner Landscape",
+        "x": "62",
+        "y": "70",
+        "mask": "yes",
+        "colors": "yes",
+        "physicalHeight": 117.8,
+        "resizeWidth": "2853",
+        "resizeHeight": "2007"
+      }
+    }
+  },
+  "3472": {
+    "name": "MacBook Pro PROLED 16",
+    "x": "358",
+    "y": "46",
+    "mask": "yes",
+    "colors": "yes",
+    "physicalHeight": 279.5
+  },
+  "1512": {
+    "name": "iPad mini A20 Pro Portrait",
+    "colors": "yes",
+    "x": "93",
+    "y": "99",
+    "physicalHeight": 195.3
+  },
+  "2316": {
+    "name": "iPad mini A20 Pro Landscape",
+    "colors": "yes",
+    "x": "99",
+    "y": "93",
+    "physicalHeight": 132.6
+  }
+}
