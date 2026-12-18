@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A `settings.yaml` that starts with `---` no longer gets broken on start, which used to drop the settings and every plugin.
 - `simutil list` warns when a platform's devices could not be listed
   instead of quietly showing none, and still lists the other platforms.
 
