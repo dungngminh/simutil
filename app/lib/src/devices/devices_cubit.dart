@@ -139,6 +139,11 @@ class DevicesCubit extends CubitSignal<DevicesState> {
     );
   }
 
+  /// Whether [device] is starting, stopping, or otherwise mid-command.
+  /// Commands on a busy device are ignored, so two callers (a click and an
+  /// agent over MCP) cannot start or delete it twice.
+  bool isBusy(Device device) => stateValue.busy.contains(device.id);
+
   /// Boots an emulator/simulator; [headless] skips its window, [coldBoot]
   /// skips the Android snapshot, [noAudio] boots an Android emulator mute,
   /// [cameraArgs] (from `emulatorCameraArgs`) pick its camera sources.
@@ -149,7 +154,11 @@ class DevicesCubit extends CubitSignal<DevicesState> {
     bool noAudio = false,
     List<String> cameraArgs = const [],
   }) async {
-    if (device.type.isPhysical || device.state != DeviceState.shutdown) return;
+    if (device.type.isPhysical ||
+        device.state != DeviceState.shutdown ||
+        isBusy(device)) {
+      return;
+    }
     _setBusy(device.id, true, 'Starting ${device.name}…');
     final android = device.os == DeviceOs.android;
     // Slim mode: write the slim config while the simulator is still shut
@@ -203,7 +212,7 @@ class DevicesCubit extends CubitSignal<DevicesState> {
 
   /// Shuts an emulator/simulator down.
   Future<void> shutdown(Device device) async {
-    if (device.type.isPhysical) return;
+    if (device.type.isPhysical || isBusy(device)) return;
     _setBusy(device.id, true, 'Stopping ${device.name}…');
     final ok = await _serviceFor(device).shutdownSimulator(deviceId: device.id);
     if (ok) {
@@ -226,7 +235,11 @@ class DevicesCubit extends CubitSignal<DevicesState> {
     bool noAudio = false,
     List<String> cameraArgs = const [],
   }) async {
-    if (device.type.isPhysical || device.state != DeviceState.booted) return;
+    if (device.type.isPhysical ||
+        device.state != DeviceState.booted ||
+        isBusy(device)) {
+      return;
+    }
     _setBusy(device.id, true, 'Restarting ${device.name}…');
     final service = _serviceFor(device);
     final stopped = await service.shutdownSimulator(deviceId: device.id)
@@ -280,7 +293,11 @@ class DevicesCubit extends CubitSignal<DevicesState> {
 
   /// Permanently deletes a shut-down emulator/simulator.
   Future<void> delete(Device device) async {
-    if (device.type.isPhysical || device.state != DeviceState.shutdown) return;
+    if (device.type.isPhysical ||
+        device.state != DeviceState.shutdown ||
+        isBusy(device)) {
+      return;
+    }
     _setBusy(device.id, true);
     _progress(device, 'Deleting ${device.name}…');
     final ok = await _serviceFor(device).deleteSimulator(deviceId: device.id);
@@ -290,7 +307,11 @@ class DevicesCubit extends CubitSignal<DevicesState> {
 
   /// Erases a shut-down simulator / emulator's data (factory reset).
   Future<void> wipeData(Device device) async {
-    if (device.type.isPhysical || device.state != DeviceState.shutdown) return;
+    if (device.type.isPhysical ||
+        device.state != DeviceState.shutdown ||
+        isBusy(device)) {
+      return;
+    }
     _setBusy(device.id, true);
     _progress(device, 'Wiping ${device.name}…');
     final ok = await _serviceFor(device).wipeData(deviceId: device.id);

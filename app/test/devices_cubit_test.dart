@@ -145,6 +145,38 @@ void main() {
     await cubit.close();
   });
 
+  test('a busy device takes no second command', () async {
+    final android = FakeDeviceService();
+    final cubit = DevicesCubit(
+      // The fake never boots: the launch stays busy for this long.
+      launchTimeout: const Duration(milliseconds: 200),
+      stopTimeout: Duration.zero,
+      pollInterval: const Duration(milliseconds: 10),
+      android: android,
+      ios: FakeDeviceService(),
+      loadIos: false,
+    );
+    final off = emulator('off', DeviceState.shutdown);
+    final booted = emulator('off', DeviceState.booted);
+
+    final starting = cubit.launch(off);
+    expect(cubit.stateValue.busy, {'off'});
+    // A second start (an agent over MCP, while the row shows a spinner),
+    // or a stop, delete or wipe from a stale device copy.
+    await cubit.launch(off);
+    await cubit.shutdown(booted);
+    await cubit.restart(booted);
+    await cubit.delete(off);
+    await cubit.wipeData(off);
+    await starting;
+
+    expect(android.launched, hasLength(1));
+    expect(android.shutdown, isEmpty);
+    expect(android.deleted, isEmpty);
+    expect(android.wiped, isEmpty);
+    await cubit.close();
+  });
+
   test('launch passes Android launch options', () async {
     final android = FakeDeviceService();
     final cubit = DevicesCubit(

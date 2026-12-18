@@ -88,6 +88,7 @@ List<McpTool> deviceTools(ToolContext c) => [
     required: ['device'],
     handler: (args) async {
       final device = c.find(args);
+      _checkIdle(c, device);
       final options = _launchOptions(device);
       final cameraArgs = device.os == DeviceOs.android
           ? emulatorCameraArgs(
@@ -170,6 +171,7 @@ List<McpTool> deviceTools(ToolContext c) => [
     required: ['device'],
     handler: (args) async {
       final device = c.find(args);
+      _checkIdle(c, device);
       await c.streams.closeStream(device.id);
       await c.devices.shutdown(device);
       return c.text('Shut down ${device.name}');
@@ -242,3 +244,14 @@ DeviceSettings _launchOptions(Device device) =>
     getIt.isRegistered<DeviceSettingsCubit>()
     ? getIt<DeviceSettingsCubit>().of(device)
     : const DeviceSettings();
+
+/// Throws when [device] is mid-command, so an agent hears why its start or
+/// stop did nothing.
+void _checkIdle(ToolContext c, Device device) {
+  if (c.devices.isBusy(device)) {
+    throw StateError(
+      '${device.name} is busy starting or stopping; '
+      'try again once it is done',
+    );
+  }
+}
