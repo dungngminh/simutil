@@ -97,7 +97,7 @@ library imports `package:simutil/` (the app). Tests live in each `packages/*/tes
 
 ## Desktop app (`app/`)
 
-Flutter (macOS, Windows, Linux), a member of the pub workspace
+Flutter 3.47+ (macOS, Windows, Linux), a member of the pub workspace
 (`resolution: workspace`): its `simutil_*` dependencies resolve to the local
 packages. Root `flutter pub get` resolves everything; CI's setup action
 installs Flutter for that.

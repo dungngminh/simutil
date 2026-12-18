@@ -1,20 +1,12 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:simutil_app/src/stream/ios/frame_pack.dart';
 
-/// Frame packs by folder; read once per run.
-final _packs = <String, FramePack?>{};
-
-/// The frame pack in [dir], null without one.
-FramePack? framePack(String? dir) =>
-    dir == null ? null : _packs.putIfAbsent(dir, () => FramePack.load(dir));
-
-/// Decoded frame image and screen mask per frame image path.
+/// Decoded frame image and screen mask per frame asset path.
 final _images = <String, Future<(ui.Image, ui.Image?)>>{};
 
 /// Draws a frame-pack [frame] in [color] over [child], which fills the
@@ -101,10 +93,13 @@ class PackDeviceFrame extends StatelessWidget {
 }
 
 Future<(ui.Image, ui.Image?)> _load(String path, String? maskPath) async {
-  final image = await _decode(await File(path).readAsBytes());
+  final image = await _decode(await _asset(path));
   if (maskPath == null) return (image, null);
-  return (image, await _alphaMask(await File(maskPath).readAsBytes()));
+  return (image, await _alphaMask(await _asset(maskPath)));
 }
+
+Future<Uint8List> _asset(String path) async =>
+    (await rootBundle.load(path)).buffer.asUint8List();
 
 Future<ui.Image> _decode(Uint8List bytes) async {
   final codec = await ui.instantiateImageCodec(bytes);

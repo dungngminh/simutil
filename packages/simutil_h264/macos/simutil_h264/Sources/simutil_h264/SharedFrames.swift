@@ -4,6 +4,7 @@
 import Accelerate
 import CoreVideo
 import Foundation
+import Metal
 
 /// A shared frame file plus the latest converted frame.
 final class SharedFrames: NSObject {
@@ -16,6 +17,10 @@ final class SharedFrames: NSObject {
   private var queued: (Int, Int)?
   // Queue only.
   private var file: (path: String, map: UnsafeMutableRawPointer, capacity: Int)?
+  /// The mapped file as a Metal buffer, for the GPU conversion.
+  private var fileBuffer: MTLBuffer?
+  /// Textures over the pool's buffers, by surface id.
+  private var textures: [IOSurfaceID: MTLTexture] = [:]
   private var pool: CVPixelBufferPool?
   private var poolSize = (0, 0)
 
@@ -49,13 +54,18 @@ final class SharedFrames: NSObject {
       let fd = open(path, O_RDWR | O_CREAT | O_EXCL, 0o600)
       guard fd >= 0 else { return nil }
       defer { close(fd) }
+      // Whole pages, so Metal can use the mapping as it is.
+      let page = Int(getpagesize())
+      let capacity = (capacity + page - 1) / page * page
       guard ftruncate(fd, off_t(capacity)) == 0,
-        let map = mmap(nil, capacity, PROT_READ, MAP_SHARED, fd, 0), map != MAP_FAILED
+        let map = mmap(nil, capacity, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0), map != MAP_FAILED
       else {
         unlink(path)
         return nil
       }
       file = (path, map, capacity)
+      fileBuffer = Self.gpu?.makeBuffer(
+        bytesNoCopy: map, length: capacity, options: .storageModeShared, deallocator: nil)
       return path
     }
   }
@@ -92,6 +102,8 @@ final class SharedFrames: NSObject {
   }
 
   private func unmap() {
+    fileBuffer = nil
+    textures.removeAll()
     guard let file else { return }
     munmap(file.map, file.capacity)
     unlink(file.path)
@@ -111,11 +123,13 @@ final class SharedFrames: NSObject {
         kCVPixelBufferMetalCompatibilityKey as String: true,
       ]
       CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &pool)
+      textures.removeAll()
     }
     guard let pool else { return nil }
     var out: CVPixelBuffer?
     CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out)
     guard let out else { return nil }
+    if gpuConvert(width, height, into: out) { return out }
     CVPixelBufferLockBaseAddress(out, [])
     defer { CVPixelBufferUnlockBaseAddress(out, []) }
     var src = vImage_Buffer(
@@ -129,5 +143,60 @@ final class SharedFrames: NSObject {
     let error = vImageConvert_RGB888toBGRA8888(
       &src, nil, 255, &dst, false, vImage_Flags(kvImageNoFlags))
     return error == kvImageNoError ? out : nil
+  }
+
+  private static let gpu = MTLCreateSystemDefaultDevice()
+  private static let commands = gpu?.makeCommandQueue()
+  private static let pipeline: MTLComputePipelineState? = {
+    let source = """
+      #include <metal_stdlib>
+      using namespace metal;
+      kernel void rgb_to_bgra(device const uchar *src [[buffer(0)]],
+                              constant uint &width [[buffer(1)]],
+                              texture2d<half, access::write> dst [[texture(0)]],
+                              uint2 p [[thread_position_in_grid]]) {
+        if (p.x >= dst.get_width() || p.y >= dst.get_height()) return;
+        uint i = (p.y * width + p.x) * 3;
+        dst.write(half4(src[i], src[i + 1], src[i + 2], 255) / 255.0h, p);
+      }
+      """
+    guard let gpu, let library = try? gpu.makeLibrary(source: source, options: nil),
+      let function = library.makeFunction(name: "rgb_to_bgra")
+    else { return nil }
+    return try? gpu.makeComputePipelineState(function: function)
+  }()
+
+  /// Converts the frame on the GPU, reading the shared file in place: the
+  /// CPU conversion is a full pass over every frame. False when Metal is
+  /// unavailable; the caller then converts on the CPU.
+  private func gpuConvert(_ width: Int, _ height: Int, into out: CVPixelBuffer) -> Bool {
+    guard let gpu = Self.gpu, let pipeline = Self.pipeline, let fileBuffer,
+      let surface = CVPixelBufferGetIOSurface(out)?.takeUnretainedValue()
+    else { return false }
+    let id = IOSurfaceGetID(surface)
+    if textures[id] == nil {
+      // ponytail: the pool keeps a handful of buffers; start over if it
+      // churned.
+      if textures.count >= 8 { textures.removeAll() }
+      let desc = MTLTextureDescriptor.texture2DDescriptor(
+        pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+      desc.usage = [.shaderWrite]
+      textures[id] = gpu.makeTexture(descriptor: desc, iosurface: surface, plane: 0)
+    }
+    guard let texture = textures[id], let buffer = Self.commands?.makeCommandBuffer(),
+      let encoder = buffer.makeComputeCommandEncoder()
+    else { return false }
+    var w = UInt32(width)
+    encoder.setComputePipelineState(pipeline)
+    encoder.setBuffer(fileBuffer, offset: 0, index: 0)
+    encoder.setBytes(&w, length: 4, index: 1)
+    encoder.setTexture(texture, index: 0)
+    encoder.dispatchThreads(
+      MTLSize(width: width, height: height, depth: 1),
+      threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
+    encoder.endEncoding()
+    buffer.commit()
+    buffer.waitUntilCompleted()
+    return buffer.status == .completed
   }
 }

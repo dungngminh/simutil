@@ -8,12 +8,21 @@ enum RotateDirection { left, right }
 
 /// Whether [rotateDevice] can turn [session]'s device: a USB iPhone / iPad
 /// is view only.
-// ponytail: an iPhone Duo also turns through devicectl; hide this for it
-// once its sessions can tell (IosSimSession.isDuo on feat/duo-3d-frames).
 bool canRotate(DeviceSession session) =>
     session is IosSimSession ||
     session is EmulatorGrpcSession ||
     session is ScrcpySession;
+
+/// Whether [session]'s device can turn [direction] from where it is now:
+/// an iPhone Duo has no upside down, so it stops at either landscape
+/// (a quarter turn of 1 is landscape right, 3 landscape left).
+bool canRotateTo(DeviceSession session, RotateDirection direction) =>
+    canRotate(session) &&
+    switch (session) {
+      IosSimSession(isDuo: true, :final quarterTurns) =>
+        quarterTurns.value != (direction == RotateDirection.right ? 1 : 3),
+      _ => true,
+    };
 
 /// Turns [session]'s device a quarter turn [direction]; the stream follows.
 /// Throws [StateError] when the device refuses.

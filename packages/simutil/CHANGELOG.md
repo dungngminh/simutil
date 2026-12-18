@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A `settings.yaml` that starts with `---` no longer gets broken on start, which used to drop the settings and every plugin.
+- `simutil list` warns when a platform's devices could not be listed
+  instead of quietly showing none, and still lists the other platforms.
 
 ## [1.3.0] - 2026-11-21
 
@@ -169,7 +171,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Add Windows PowerShell installer command (`install.ps1`) to README installation section.
-
 - Refactor Wi-Fi pairing flow to match Android Studio: discover pairing-code endpoints first, require code entry after selecting a discovered device, then resolve and connect to the post-pair ADB connect endpoint.
 
 ### Fixed

@@ -9,14 +9,86 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Dark mode switch in a running device's context menu, for Android
+  emulators and phones and iOS simulators.
+
+### Changed
+
+- Scenarios now run [Maestro](https://maestro.dev) flows instead of the
+  built-in step format: pick which streamed devices to run on (or all of them)
+  and the same flow runs on them at once, in parallel. A Samples menu loads
+  ready-made example flows for Android and iOS, and the starting flow
+  matches the devices you stream. While a flow runs, each step shows beside
+  its line whether it is running, passed or failed (hover a failure for the
+  reason, per device). The devices list (a button above the editor) picks
+  where to run, shows each device's step progress, and opens one device's
+  log and steps; the eraser button clears past results. Flows an agent runs
+  show in the editor too. Needs the Maestro CLI installed.
+
+### Fixed
+
+- A right or middle click on a stream no longer taps the device, and taps
+  on the iPhone's Dynamic Island reach the simulator.
+- Characters typed with Option (macOS) or AltGr (Windows), such as `@` on
+  a German keyboard, reach the device.
+- An Android device's stream on macOS (over USB or Wi-Fi) recovers after
+  a decoding error (for example after the Mac wakes from sleep) instead of
+  freezing until the phone sends a full frame on its own.
+- Choosing Slim twice while the simulator reboots no longer reboots it a
+  second time.
+- A stream tile no longer stays lifted when its stream closes while it is
+  being dragged.
+- When a device cannot open in its own window, the error is shown.
+- Tapping an iOS simulator element by label through MCP presses the
+  element that was found, even when several share the same label, instead
+  of the first of them.
+- Clicking stop again while a device recording is still saving no longer
+  starts a new, hidden recording.
+- Closing a device tile (or shutting the device down) while it records
+  saves the video and shows it like any other recording.
+- A double click on the grid recording button starts one recording, not
+  two.
+- Closing an iOS simulator tile while its stream is still connecting no
+  longer leaves the simulator's capture running in the background.
+- Windows: recordings and screenshots of Android devices connected over
+  Wi-Fi are saved again (their name contained a `:`), and "Show in
+  Explorer" selects the file.
+- A settings file SimUtil cannot read (for example after editing it by
+  hand) is kept as `desktop-settings.json.bak` instead of being replaced
+  by the next change, which kept only that one setting.
+
+## [0.7.1] - 2026-12-13
+
+### Fixed
+
+- Much lower CPU use while streaming. Closed notifications no longer keep
+  animating out of sight while another one stays open, which kept the
+  whole window redrawing at full refresh rate. iOS simulator frames are
+  now copied on the GPU, halving the CPU cost of each moving simulator
+  screen.
+- Lower memory use while streaming iOS simulators: each simulator is
+  streamed at the size it takes on screen, so a small grid tile no longer
+  keeps full-resolution frames.
+- Lower CPU and memory use overall: the window draws in standard color
+  instead of wide color (half the memory per window), Android emulator
+  frames are converted on the GPU, moving iOS simulators cost less CPU, and
+  the iPhone Duo 3D view needs about 50 MB less.
+
+## [0.7.0] - 2026-12-13
+
+### Added
+
 - iPhone Duo simulators (macOS): a hinge bar under the stream folds the
   device (closed, half open, open, or any angle in between), and touches
   reach both the inner and the outer screen. With the device frame on, the
   Duo is shown in 3D, folding with the hinge, with its live screen on it;
-  click a screen to touch it. Agents can fold it too (`sim_fold`).
-- Apple Watch frames from a frame pack folder: choose the folder from a
-  watch's menu ("Apple Watch frames folder…"), then pick the frame colour
-  (band, finish) per watch.
+  click a screen to touch it. Agents can fold it too (`sim_fold`). It
+  rotates between portrait and either landscape (it has no upside down),
+  and the 3D view keeps its turn while you fold it.
+- Apple Watch simulators show in a device frame, and iPhone simulators in
+  a frame of the real phone's colours; pick the frame colour (finish, band)
+  per device from its menu, among that model's own colours. The side
+  buttons still click.
 - Clipboard in streams: with a stream focused, Cmd+V (Ctrl+V on Windows and
   Linux) pastes your computer's clipboard into the device, Cmd+A selects
   all text in the focused field, and Cmd+C copies the device's selection to
@@ -26,6 +98,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   right from the buttons on its stream. Apps that support the new
   orientation turn, and the stream turns with them; touches still land
   where you click. Agents can rotate a device too.
+
+### Fixed
+
+- The MCP server answers a request with a wrongly typed field (for
+  example `arguments` that is not an object) with an error instead of
+  never replying, so the agent no longer hangs.
+- A single slow or failed device lookup (for example a hung `simctl`) no
+  longer empties the device list and closes the open streams of that
+  platform after 15 seconds.
+- Starting or shutting down a device shows a spinner until it has really
+  started or stopped. An Android emulator used to show Start again while
+  it was still booting, or Shut down for several seconds after stopping,
+  and sometimes kept the wrong state for up to a minute.
 
 ## [0.6.1] - 2026-11-21
 

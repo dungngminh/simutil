@@ -23,6 +23,11 @@ class DuoHingeBar extends StatelessWidget {
   /// Height the bar takes under the screen.
   static const height = 36.0;
 
+  /// Narrowest tile the bar is shown in: its full width (three 28 buttons,
+  /// the 160 slider, the 36 label) plus the tile padding. A tile is never
+  /// under 200 wide, so a smaller bound would never hide it.
+  static const minWidth = 300.0;
+
   final IosSimSession session;
 
   @override
@@ -42,21 +47,24 @@ class DuoHingeBar extends StatelessWidget {
                 active: angle.round() == pose.angle,
                 onPressed: () => session.setHinge(pose.angle),
               ),
-            SizedBox(
-              width: 160,
-              child: SliderTheme(
-                data: SliderThemeData(
-                  activeTrackColor: t.accent,
-                  inactiveTrackColor: t.border,
-                  thumbColor: t.accent,
-                  overlayShape: SliderComponentShape.noOverlay,
-                  trackHeight: 3,
-                ),
-                child: Slider(
-                  value: angle,
-                  max: 180,
-                  onChanged: session.setHinge,
-                  semanticFormatterCallback: (v) => 'Hinge ${v.round()}°',
+            // Shrinks in a narrow tile instead of overflowing it.
+            Flexible(
+              child: SizedBox(
+                width: 160,
+                child: SliderTheme(
+                  data: SliderThemeData(
+                    activeTrackColor: t.accent,
+                    inactiveTrackColor: t.border,
+                    thumbColor: t.accent,
+                    overlayShape: SliderComponentShape.noOverlay,
+                    trackHeight: 3,
+                  ),
+                  child: Slider(
+                    value: angle,
+                    max: 180,
+                    onChanged: session.setHinge,
+                    semanticFormatterCallback: (v) => 'Hinge ${v.round()}°',
+                  ),
                 ),
               ),
             ),
