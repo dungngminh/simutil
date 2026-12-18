@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.1
+
+- `AndroidDeviceService.launchDevice` keeps repeated values in
+  `additionalArgs`. It built the arguments as a set, so the same camera
+  source for back and front (`-camera-back emulated -camera-front
+  emulated`, `none`, or the same file) lost the second value and the
+  emulator exited at launch. Only headless flags the caller passes too
+  are still dropped.
+
 ## 1.7.0
 
 - `AndroidDeviceService.getAndroidHome` falls back to a Homebrew

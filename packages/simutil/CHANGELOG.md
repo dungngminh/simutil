@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `simutil launch` starts an emulator again when `--camera-back` and `--camera-front` name the same source.
+
 ## [1.3.1] - 2026-12-18
 
 ### Fixed

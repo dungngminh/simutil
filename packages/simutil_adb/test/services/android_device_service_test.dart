@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:simutil_core/simutil_core.dart';
 import 'package:simutil_adb/src/android_device_service.dart';
+import 'package:simutil_adb/src/models/emulator_camera.dart';
 import 'package:simutil_adb/src/models/emulator_launch_exception.dart';
 import 'package:test/test.dart';
 
@@ -686,6 +687,24 @@ void main() {
         ...AndroidDeviceService.headlessArgs,
         ...AndroidDeviceService.hostGpuArgs,
         '-no-snapshot-load',
+      ]);
+    });
+
+    test('keeps option values that repeat (same camera for both)', () async {
+      await launcher().launchDevice(
+        deviceId: 'Pixel_7',
+        headless: true,
+        additionalArgs: emulatorCameraArgs(back: 'emulated', front: 'emulated'),
+      );
+
+      expect(starts.single.args, [
+        '@Pixel_7',
+        ...AndroidDeviceService.headlessArgs,
+        ...AndroidDeviceService.hostGpuArgs,
+        '-camera-back',
+        'emulated',
+        '-camera-front',
+        'emulated',
       ]);
     });
   });

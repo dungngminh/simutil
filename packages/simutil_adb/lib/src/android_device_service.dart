@@ -256,13 +256,16 @@ class AndroidDeviceService implements DeviceService {
         // The caller's own `-gpu` wins; a set would merge the two values.
         !additionalArgs.contains('-gpu') &&
         await usesAutoGpu(deviceId);
-    // A set: `-no-audio` may come from both headless and the caller.
-    final launchArgs = {
+    final launchArgs = [
       '@$deviceId',
       if (headless) ...headlessArgs,
       if (hostGpu) ...hostGpuArgs,
-      ...additionalArgs,
-    }.toList();
+      // `-no-audio` may come from both headless and the caller. Only those
+      // flags (they take no value) are dropped: option values may repeat,
+      // e.g. `-camera-back emulated -camera-front emulated`.
+      for (final arg in additionalArgs)
+        if (!(headless && headlessArgs.contains(arg))) arg,
+    ];
     final Process process;
     try {
       process = await _startProcess(
