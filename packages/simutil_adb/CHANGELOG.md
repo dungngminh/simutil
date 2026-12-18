@@ -9,6 +9,22 @@
   only the `adb devices` check for running emulators fails,
   `getSimulators` throws too instead of listing them all as shut down. An
   `emulator` or `adb` that cannot be started still lists nothing.
+- `EmulatorGrpcSession.stopRecording` throws a `StateError` when the
+  emulator does not confirm `screenrecord stop` (adb fails, times out or
+  answers `KO`), and keeps the recording active so the caller can retry;
+  it returned null and dropped the recording, although the emulator could
+  still be recording. `stop()` still ends the session in that case.
+- `ScrcpySession` releases its server, control socket and `adb forward`
+  when the video stream ends before the session went live; only a failed
+  live session gets closed by its owner.
+- `ScrcpySession.stop()` cancels a video handshake still in progress
+  instead of waiting for its 10 s timeout.
+- A second `EmulatorGrpcSession.stopRecording()` while one is running
+  waits for it and returns its result, instead of stopping, converting
+  and deleting the same file again.
+- `ScrcpySession.stop()` during `start()` waits (up to 3 s) until the
+  start has released the `adb forward` and server process it was still
+  creating, so nothing outlives `stop()`; it returned before that.
 
 ## 1.6.0
 
