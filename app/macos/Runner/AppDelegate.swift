@@ -19,11 +19,27 @@ class AppDelegate: FlutterAppDelegate {
   /// A hung release must not keep the app from quitting.
   private static let releaseTimeout: TimeInterval = 10
 
+  /// Set by the main window's engine while an action a device window
+  /// handed over still runs (`keepRunning` on the quit channel): closing
+  /// that window, the last visible one, then does not quit. The engine
+  /// quits by itself once the action is done.
+  private var keepRunning = false
+
   override init() {
     super.init()
     NotificationCenter.default.addObserver(
       forName: NSApplication.willTerminateNotification, object: nil, queue: nil
     ) { _ in Self.terminateChildren() }
+    NotificationCenter.default.addObserver(
+      forName: NSApplication.didFinishLaunchingNotification, object: nil, queue: nil
+    ) { [weak self] _ in
+      self?.quitChannel?.setMethodCallHandler { call, result in
+        if call.method == "keepRunning" {
+          self?.keepRunning = call.arguments as? Bool ?? false
+        }
+        result(nil)
+      }
+    }
   }
 
   /// Last resort as SimUtil exits: a child process the release did not end
@@ -49,7 +65,7 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-    return true
+    return !keepRunning
   }
 
   /// Cmd+Q, the app menu, the Dock and logging out terminate without

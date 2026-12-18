@@ -29,6 +29,7 @@ import 'package:simutil_app/src/ui/shared/install_drop_target.dart';
 import 'package:simutil_app/src/ui/shared/recording_clock.dart';
 import 'package:simutil_app/src/ui/shared/stream_tile_body.dart';
 import 'package:simutil_app/src/windows/device_windows.dart';
+import 'package:simutil_app/src/ui/shared/device_actions.dart';
 import 'package:simutil_core/simutil_core.dart';
 
 /// Where a tile sits in the layout.
@@ -406,11 +407,8 @@ List<TileAction> _tileActions(
         icon: LucideIcons.power,
         label: 'Shut down device',
         priority: 3,
-        onPressed: () async {
-          final devices = context.read<DevicesCubit>();
-          await streams.closeStream(device.id);
-          await devices.shutdown(device);
-        },
+        // In a device window this runs in the main window.
+        onPressed: () => DeviceCommands(context, device).stop(),
       ),
     if (mode == StreamTileMode.grid)
       TileAction(
