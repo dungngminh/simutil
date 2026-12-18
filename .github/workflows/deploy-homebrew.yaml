@@ -55,4 +55,6 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add Formula/simutil.rb
           git diff --staged --quiet || git commit -m "Update simutil to ${{ steps.release.outputs.version }}"
+          # The CLI formula and the app cask can publish at once; take the other's commit first.
+          git pull --rebase
           git push
