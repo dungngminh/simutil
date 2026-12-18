@@ -27,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Clicking stop again while a device recording is still saving no longer
+  starts a new, hidden recording.
+- Closing a device tile (or shutting the device down) while it records
+  saves the video and shows it like any other recording.
+- A double click on the grid recording button starts one recording, not
+  two.
 - Closing an iOS simulator tile while its stream is still connecting no
   longer leaves the simulator's capture running in the background.
 - Windows: recordings and screenshots of Android devices connected over
