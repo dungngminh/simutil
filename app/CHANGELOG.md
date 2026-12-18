@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Choosing Slim twice while the simulator reboots no longer reboots it a
+  second time.
+- A stream tile no longer stays lifted when its stream closes while it is
+  being dragged.
+- When a device cannot open in its own window, the error is shown.
 - Tapping an iOS simulator element by label through MCP presses the
   element that was found, even when several share the same label, instead
   of the first of them.
