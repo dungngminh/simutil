@@ -1,4 +1,5 @@
 import 'package:simutil_adb/simutil_adb.dart';
+import 'package:simutil_app/src/devices/devices_cubit.dart';
 import 'package:simutil_app/src/di.dart';
 import 'package:simutil_app/src/mcp/mcp_server.dart';
 import 'package:simutil_app/src/mcp/tools/tool_context.dart';
@@ -88,6 +89,7 @@ List<McpTool> deviceTools(ToolContext c) => [
     required: ['device'],
     handler: (args) async {
       final device = c.find(args);
+      _checkIdle(c, device);
       final options = _launchOptions(device);
       final cameraArgs = device.os == DeviceOs.android
           ? emulatorCameraArgs(
@@ -170,7 +172,15 @@ List<McpTool> deviceTools(ToolContext c) => [
     required: ['device'],
     handler: (args) async {
       final device = c.find(args);
+      _checkIdle(c, device);
+      final streamed = c.streams.stateValue.isOpen(device.id);
       await c.streams.closeStream(device.id);
+      // Closing awaits the session; a click may have started a command
+      // meanwhile: leave the device to it, with its stream.
+      if (c.devices.isBusy(device)) {
+        if (streamed) c.streams.openWhenBooted(device);
+        throw DeviceBusyError(device);
+      }
       await c.devices.shutdown(device);
       return c.text('Shut down ${device.name}');
     },
@@ -200,6 +210,7 @@ List<McpTool> deviceTools(ToolContext c) => [
     handler: (args) async {
       final device = c.find(args);
       final want = args['slim']! as bool;
+      _checkIdle(c, device);
       await c.slim.setSlim(device, on: want);
       return c.text('${device.name} slim: $want');
     },
@@ -242,3 +253,9 @@ DeviceSettings _launchOptions(Device device) =>
     getIt.isRegistered<DeviceSettingsCubit>()
     ? getIt<DeviceSettingsCubit>().of(device)
     : const DeviceSettings();
+
+/// Throws when [device] is mid-command, so an agent hears why its start or
+/// stop did nothing.
+void _checkIdle(ToolContext c, Device device) {
+  if (c.devices.isBusy(device)) throw DeviceBusyError(device);
+}

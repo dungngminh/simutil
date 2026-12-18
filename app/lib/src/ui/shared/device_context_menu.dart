@@ -252,7 +252,7 @@ Future<void> showDeviceContextMenu(BuildContext context, Device device) async {
   final settingsCubit = context.read<DeviceSettingsCubit>();
   void set(DeviceSettings Function(DeviceSettings) change) =>
       settingsCubit.update(device, change);
-  final busy = context.read<DevicesCubit>().stateValue.busy.contains(device.id);
+  final busy = context.read<DevicesCubit>().stateValue.isBusy(device);
 
   showNativeMenu(
     () => [
@@ -283,7 +283,7 @@ List<native.MenuItem> _actionItems(BuildContext context, Device device) {
   final streams = context.read<StreamsCubit>();
   final commands = DeviceCommands(context, device);
   final session = streams.sessionFor(device.id);
-  final idle = !devices.stateValue.busy.contains(device.id);
+  final idle = !devices.stateValue.isBusy(device);
   return [
     for (final action in deviceActions(context, device, devices.stateValue))
       menuItem(action.label, action.onPressed),
@@ -324,7 +324,9 @@ List<native.MenuItem> _deviceItems(BuildContext context, Device device) {
     if (device.os == DeviceOs.ios && !device.type.isPhysical)
       menuItem(
         slim ? 'Restore services (reboots)' : 'Slim (reboots)',
-        () => slimMode.setSlim(device, on: !slim),
+        () => slimMode
+            .setSlim(device, on: !slim)
+            .catchError((Object e) => devices.notify('$e', error: true)),
       ),
     if (device.os == DeviceOs.android &&
         device.type.isPhysical &&
@@ -367,7 +369,7 @@ List<native.MenuItem> _launchItems(
     ),
     if (device.os == DeviceOs.android &&
         device.state == DeviceState.shutdown &&
-        !context.read<DevicesCubit>().stateValue.busy.contains(device.id)) ...[
+        !context.read<DevicesCubit>().stateValue.isBusy(device)) ...[
       menuItem('Launch with Cold Boot', () => commands.start(coldBoot: true)),
       menuItem('Launch with No Audio', () => commands.start(noAudio: true)),
       menuItem(

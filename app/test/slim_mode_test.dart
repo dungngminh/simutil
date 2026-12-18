@@ -133,6 +133,20 @@ void main() {
     expect(done, ['1', '2']);
   });
 
+  test('a busy simulator refuses slim and keeps its stream', () async {
+    await streams.open(_sim('a'));
+    // Busy with another slim change (a click in the menu).
+    final running = devices.setSlim(_sim('a'), on: true);
+
+    await expectLater(
+      mode.setSlim(_sim('a'), on: true),
+      throwsA(isA<DeviceBusyError>()),
+    );
+    expect(streams.stateValue.isOpen('a'), isTrue);
+    expect(await running, isTrue);
+    expect(slim.calls, [('a', true)]);
+  });
+
   test('launch writes slim first only in Slim mode', () async {
     await devices.launch(_sim('c', DeviceState.shutdown));
     expect(slim.calls, isEmpty);

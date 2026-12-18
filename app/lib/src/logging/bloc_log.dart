@@ -56,7 +56,7 @@ String _devices(DevicesState s) {
   final booted = all.where((d) => d.state == DeviceState.booted).length;
   final busy = [
     for (final d in all)
-      if (s.busy.contains(d.id)) d.name,
+      if (s.isBusy(d)) d.name,
   ];
   return [
     '${all.length} devices ($booted booted)',

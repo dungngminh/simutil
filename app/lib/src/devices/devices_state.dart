@@ -24,8 +24,19 @@ final class DevicesState extends Equatable {
   /// Simulator UDIDs running slim.
   final Set<String> slimmed;
 
-  /// Device ids with a start/stop/slim in progress.
+  /// [busyKey]s of the devices with a start/stop/slim in progress.
   final Set<String> busy;
+
+  /// Whether [device] has a start/stop/slim in progress.
+  bool isBusy(Device device) => busy.contains(busyKey(device));
+
+  /// How [device] is kept in [busy]: its id, but an Android emulator by
+  /// its AVD name, because it lists under the AVD name while off and under
+  /// its serial (`emulator-5554`) once it runs.
+  static String busyKey(Device device) =>
+      device.os == DeviceOs.android && device.type.isSimulator
+      ? device.name
+      : device.id;
 
   /// Every device, by OS, real devices before emulators / simulators.
   List<Device> get all => [

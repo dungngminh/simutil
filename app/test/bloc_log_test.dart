@@ -18,10 +18,14 @@ void main() {
     final state = DevicesState(
       androidEmulators: [
         pixel,
-        testAndroidEmulator(id: 'Pixel_8', state: DeviceState.shutdown),
+        testAndroidEmulator(
+          id: 'Pixel_8',
+          name: 'Pixel_8',
+          state: DeviceState.shutdown,
+        ),
       ],
       iosSimulators: [iphone],
-      busy: {pixel.id},
+      busy: {DevicesState.busyKey(pixel)},
     );
     expect(describeState(state), '3 devices (2 booted), busy: Pixel 7');
     expect(

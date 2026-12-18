@@ -27,7 +27,7 @@ class DeviceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = SimuTokens.of(context);
-    final busy = state.busy.contains(device.id);
+    final busy = state.isBusy(device);
     final slim = state.slimmed.contains(device.id);
     final open = context.select<StreamsCubit, bool>(
       (c) => c.stateValue.isOpen(device.id),

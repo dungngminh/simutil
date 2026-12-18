@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A device that is starting or stopping ignores a second start, stop, delete or wipe (for example from an agent over MCP), so an emulator no longer starts twice; the agent is told the device is busy.
+
 ## [0.8.0] - 2026-12-18
 
 ### Added

@@ -89,7 +89,7 @@ List<DeviceAction> deviceActions(
   Device device,
   DevicesState state,
 ) {
-  if (state.busy.contains(device.id)) return const [];
+  if (state.isBusy(device)) return const [];
   final commands = DeviceCommands(context, device);
   final streams = context.read<StreamsCubit>();
   final isSim = !device.type.isPhysical;
