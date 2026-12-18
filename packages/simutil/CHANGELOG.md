@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows, plugins whose tool is a `.cmd` or `.bat` (such as VS Code's `code`) start instead of failing.
+- On Windows, opening a path from the Logcat viewer works; when a path cannot be opened, the viewer says so.
+
 ## [1.3.1] - 2026-12-18
 
 ### Fixed

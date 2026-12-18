@@ -23,11 +23,25 @@ final class PluginRunResult {
   final String message;
 }
 
+/// Starts a plugin command; `Process.start` by default.
+typedef PluginProcessStarter =
+    Future<Process> Function(
+      String executable,
+      List<String> arguments, {
+      ProcessStartMode mode,
+      bool runInShell,
+    });
+
 /// Runs plugin commands as external processes and probes their availability.
 abstract interface class PluginRunner {
   /// Default runner: probes through [commandExec], launches with
   /// `Process.start` so GUI / long-running tools outlive the call.
-  factory PluginRunner(CommandExec commandExec) = _ProcessPluginRunner;
+  /// [isWindows] and [startProcess] are test seams.
+  factory PluginRunner(
+    CommandExec commandExec, {
+    bool? isWindows,
+    PluginProcessStarter? startProcess,
+  }) = _ProcessPluginRunner;
 
   /// Whether the underlying executable for [plugin]/[command] is installed.
   Future<bool> isAvailable(PluginConfig plugin, PluginCommandConfig command);
@@ -40,9 +54,16 @@ abstract interface class PluginRunner {
 }
 
 final class _ProcessPluginRunner implements PluginRunner {
-  _ProcessPluginRunner(this._commandExec);
+  _ProcessPluginRunner(
+    this._commandExec, {
+    bool? isWindows,
+    PluginProcessStarter? startProcess,
+  }) : _isWindows = isWindows ?? Platform.isWindows,
+       _start = startProcess ?? Process.start;
 
   final CommandExec _commandExec;
+  final bool _isWindows;
+  final PluginProcessStarter _start;
 
   @override
   Future<bool> isAvailable(
@@ -61,7 +82,7 @@ final class _ProcessPluginRunner implements PluginRunner {
     if (executable.contains('/') || executable.contains(r'\')) {
       return _isExecutableFile(executable);
     }
-    return _probe(Platform.isWindows ? 'where' : 'which', [executable]);
+    return _probe(_isWindows ? 'where' : 'which', [executable]);
   }
 
   /// A regular file, executable on POSIX. Async and bounded, so a stalled
@@ -100,22 +121,25 @@ final class _ProcessPluginRunner implements PluginRunner {
   ) async {
     final args = command.resolveArgs(device);
     try {
+      final shell = _isWindows && await _isBatchFile(command.command);
       switch (command.mode) {
         case PluginRunMode.detached:
-          await Process.start(
+          await _start(
             command.command,
             args,
             mode: ProcessStartMode.detached,
+            runInShell: shell,
           );
           return PluginRunResult(
             success: true,
             message: '${command.label} started',
           );
         case PluginRunMode.inherit:
-          final process = await Process.start(
+          final process = await _start(
             command.command,
             args,
             mode: ProcessStartMode.inheritStdio,
+            runInShell: shell,
           );
           final exitCode = await process.exitCode;
           return PluginRunResult(
@@ -131,6 +155,37 @@ final class _ProcessPluginRunner implements PluginRunner {
         success: false,
         message: 'Failed to run ${command.label}: $e',
       );
+    }
+  }
+
+  /// Whether [executable] is a batch file on Windows (e.g. VS Code's
+  /// `code.cmd`, `npx.cmd`), which Windows only runs through `cmd.exe`: it
+  /// starts other files directly and adds only `.exe` to a bare name, while
+  /// [isAvailable] (via `where`) finds `.cmd` / `.bat` too.
+  Future<bool> _isBatchFile(String executable) async {
+    bool batch(String path) {
+      final lower = path.toLowerCase();
+      return lower.endsWith('.cmd') || lower.endsWith('.bat');
+    }
+
+    if (batch(executable)) return true;
+    if (executable.contains('/') || executable.contains(r'\')) return false;
+    try {
+      final result = await _commandExec.run(
+        'where',
+        arguments: [executable],
+        timeout: _probeTimeout,
+        priority: CommandPriority.background,
+      );
+      if (!result.success) return false;
+      final found = [
+        for (final line in result.stdout.split('\n'))
+          if (line.trim().isNotEmpty) line.trim().toLowerCase(),
+      ];
+      // An `.exe` runs directly, as before.
+      return !found.any((path) => path.endsWith('.exe')) && found.any(batch);
+    } catch (_) {
+      return false;
     }
   }
 }

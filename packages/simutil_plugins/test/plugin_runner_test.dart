@@ -112,6 +112,57 @@ void main() {
   });
 
   group('run', () {
+    group('on Windows', () {
+      late List<bool> shells;
+
+      PluginRunner windowsRunner(String where) => PluginRunner(
+        FakeCommandExec(
+          (cmd, args) => cmd == 'where' ? FakeCommandExec.ok(where) : null,
+        ),
+        isWindows: true,
+        startProcess:
+            (
+              executable,
+              arguments, {
+              mode = ProcessStartMode.normal,
+              runInShell = false,
+            }) {
+              shells.add(runInShell);
+              return Process.start(dart, ['--version']);
+            },
+      );
+
+      setUp(() => shells = []);
+
+      final code = PluginCommandConfig(id: 'c', label: 'Code', command: 'code');
+
+      test('runs a .cmd found on PATH through the shell', () async {
+        final result = await windowsRunner(
+          'C:\\VS Code\\bin\\code\r\nC:\\VS Code\\bin\\code.cmd\r\n',
+        ).run(code, null);
+
+        expect(result.success, isTrue);
+        expect(shells, [isTrue]);
+      });
+
+      test('starts an .exe directly', () async {
+        await windowsRunner(
+          'C:\\tools\\code.exe\r\nC:\\tools\\code.cmd\r\n',
+        ).run(code, null);
+
+        expect(shells, [isFalse]);
+      });
+
+      test('runs a .bat given by path through the shell', () async {
+        await windowsRunner('').run(
+          PluginCommandConfig(id: 'c', label: 'T', command: r'C:\t\tool.bat'),
+          null,
+        );
+
+        expect(shells, [isTrue]);
+      });
+    });
+
     test('detached mode reports success', () async {
       final command = PluginCommandConfig(
         id: 'c',

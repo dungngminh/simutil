@@ -182,20 +182,24 @@ class _LogcatDialogState extends State<LogcatDialog> {
   }
 
   void _openPath(String path) {
-    final opener = switch (Platform.operatingSystem) {
-      'darwin' => 'open',
-      'linux' => 'xdg-open',
-      'windows' => 'start',
-      _ => 'open',
+    // `start` is built into cmd.exe, not a program; its first quoted
+    // argument is the window title.
+    final (opener, args) = switch (Platform.operatingSystem) {
+      'linux' => ('xdg-open', [path]),
+      'windows' => ('cmd', ['/c', 'start', '', path]),
+      _ => ('open', [path]),
     };
-    Process.run(opener, [path]).then((result) {
-      if (result.exitCode != 0) {
-        setState(() {
-          _lines.add('[simutil] Could not open "$path": ${result.stderr}');
-          _rebuildFiltered();
-        });
-      }
-    });
+    void failed(Object reason) {
+      if (!mounted) return;
+      setState(() {
+        _lines.add('[simutil] Could not open "$path": $reason');
+        _rebuildFiltered();
+      });
+    }
+
+    Process.run(opener, args).then((result) {
+      if (result.exitCode != 0) failed(result.stderr);
+    }, onError: failed);
   }
 
   void _handleOpenPath() {
