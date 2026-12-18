@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Closing an iOS simulator tile while its stream is still connecting no
+  longer leaves the simulator's capture running in the background.
 - Windows: recordings and screenshots of Android devices connected over
   Wi-Fi are saved again (their name contained a `:`), and "Show in
   Explorer" selects the file.
