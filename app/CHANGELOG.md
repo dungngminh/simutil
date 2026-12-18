@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Agents can control a device right after it starts or while its stream
+  is still opening, and a stream that failed to open is tried again,
+  instead of every command failing with "Could not stream". A device
+  streaming in its own window now says so.
+
 ## [0.8.0] - 2026-12-18
 
 ### Added
