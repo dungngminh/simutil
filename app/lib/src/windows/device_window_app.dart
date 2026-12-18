@@ -52,6 +52,7 @@ Future<void> runDeviceWindow(WindowController window, Device device) async {
   if (stopped != null) return;
   getIt<DeviceWindows>()
     ..inWindow = true
+    ..closeWindow = close
     ..backToMain = () => close(back: true);
   final streams = getIt<StreamsCubit>();
   unawaited(streams.open(device)); // adds the tile synchronously

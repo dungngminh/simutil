@@ -88,7 +88,7 @@ class DeviceCommands {
 
   Future<void> stop() async {
     if (_inWindow) {
-      return DeviceWindows.sendAction(device, DeviceWindowAction.stop);
+      return getIt<DeviceWindows>().handOver(device, DeviceWindowAction.stop);
     }
     await _streams.closeStream(device.id);
     await _devices.shutdown(device);
@@ -98,7 +98,7 @@ class DeviceCommands {
   /// headless).
   Future<void> restart() async {
     if (_inWindow) {
-      return DeviceWindows.sendAction(
+      return getIt<DeviceWindows>().handOver(
         device,
         DeviceWindowAction.restart,
         settings: settings.toJson(),

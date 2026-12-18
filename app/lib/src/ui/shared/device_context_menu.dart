@@ -336,7 +336,7 @@ List<native.MenuItem> _deviceItems(BuildContext context, Device device) {
       menuItem(
         slim ? 'Restore services (reboots)' : 'Slim (reboots)',
         () => inWindow
-            ? DeviceWindows.sendAction(
+            ? getIt<DeviceWindows>().handOver(
                 device,
                 slim ? DeviceWindowAction.unslim : DeviceWindowAction.slim,
               )
@@ -347,7 +347,7 @@ List<native.MenuItem> _deviceItems(BuildContext context, Device device) {
         device.id.contains(':'))
       menuItem('Disconnect (Wi-Fi)', () async {
         if (inWindow) {
-          return DeviceWindows.sendAction(
+          return getIt<DeviceWindows>().handOver(
             device,
             DeviceWindowAction.disconnect,
           );

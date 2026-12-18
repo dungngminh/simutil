@@ -27,6 +27,9 @@ class DeviceWindows {
   /// the main window's grid and closes the window.
   Future<void> Function()? backToMain;
 
+  /// Set in a device window: stops its stream and closes the window.
+  Future<void> Function()? closeWindow;
+
   final _moves = StreamController<DeviceMove>.broadcast();
 
   /// Set by [closeAll]: SimUtil is quitting, so no new window opens.
@@ -115,6 +118,20 @@ class DeviceWindows {
           }
       }
     });
+  }
+
+  /// In a device window: has the main window run [action] on [device]
+  /// (with this window's [settings] for it), then closes this window. The
+  /// action ends or replaces the stream, and some sessions (an iOS
+  /// simulator's) do not end by themselves when the device stops, so the
+  /// window would stay on the last frame.
+  Future<void> handOver(
+    Device device,
+    DeviceWindowAction action, {
+    Object? settings,
+  }) async {
+    await sendAction(device, action, settings: settings);
+    await closeWindow?.call();
   }
 
   /// In a device window: has the main window run [action] on [device],

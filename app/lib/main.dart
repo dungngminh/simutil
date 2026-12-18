@@ -76,7 +76,7 @@ Future<void> main(List<String> args) async {
 
   devices.state.subscribe((state) => reopenBooted(state.all));
   // A device window sends its device back to the grid, and hands over
-  // actions that end its stream (and so the window itself).
+  // actions that end its stream (it closes itself after handing over).
   await getIt<DeviceWindows>().listen(
     (device) async {
       await windowManager.show(); // it may be hidden
@@ -175,7 +175,7 @@ Future<void> main(List<String> args) async {
 const _quitChannel = MethodChannel('simutil/quit');
 
 /// Runs [action], handed over by [device]'s own window, here: the window
-/// closes as the device's stream ends. Devices that come back are
+/// closes once it has handed it over. Devices that come back are
 /// reopened in a window by [reopenInWindow].
 Future<void> _runWindowAction(
   Device device,
