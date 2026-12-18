@@ -142,7 +142,7 @@ class DevicesCubit extends CubitSignal<DevicesState> {
   /// Whether [device] is starting, stopping, or otherwise mid-command.
   /// Commands on a busy device are ignored, so two callers (a click and an
   /// agent over MCP) cannot start or delete it twice.
-  bool isBusy(Device device) => stateValue.busy.contains(device.id);
+  bool isBusy(Device device) => stateValue.isBusy(device);
 
   /// Boots an emulator/simulator; [headless] skips its window, [coldBoot]
   /// skips the Android snapshot, [noAudio] boots an Android emulator mute,
@@ -159,7 +159,7 @@ class DevicesCubit extends CubitSignal<DevicesState> {
         isBusy(device)) {
       return;
     }
-    _setBusy(device.id, true, 'Starting ${device.name}…');
+    _setBusy(device, true, 'Starting ${device.name}…');
     final android = device.os == DeviceOs.android;
     // Slim mode: write the slim config while the simulator is still shut
     // down, so it boots slim without an extra reboot.
@@ -206,14 +206,14 @@ class DevicesCubit extends CubitSignal<DevicesState> {
       timeout: _launchTimeout,
       abort: () => failed,
     );
-    _setBusy(device.id, false);
+    _setBusy(device, false);
     await refresh(silent: true);
   }
 
   /// Shuts an emulator/simulator down.
   Future<void> shutdown(Device device) async {
     if (device.type.isPhysical || isBusy(device)) return;
-    _setBusy(device.id, true, 'Stopping ${device.name}…');
+    _setBusy(device, true, 'Stopping ${device.name}…');
     final ok = await _serviceFor(device).shutdownSimulator(deviceId: device.id);
     if (ok) {
       // The emulator takes a moment to exit after `emu kill`; until then it
@@ -222,7 +222,7 @@ class DevicesCubit extends CubitSignal<DevicesState> {
     } else {
       _setMessage('Failed to stop ${device.name}');
     }
-    _setBusy(device.id, false);
+    _setBusy(device, false);
     await refresh(silent: true);
   }
 
@@ -240,7 +240,7 @@ class DevicesCubit extends CubitSignal<DevicesState> {
         isBusy(device)) {
       return;
     }
-    _setBusy(device.id, true, 'Restarting ${device.name}…');
+    _setBusy(device, true, 'Restarting ${device.name}…');
     final service = _serviceFor(device);
     final stopped = await service.shutdownSimulator(deviceId: device.id)
         ? await _waitForState(
@@ -249,7 +249,7 @@ class DevicesCubit extends CubitSignal<DevicesState> {
             timeout: _stopTimeout,
           )
         : null;
-    _setBusy(device.id, false);
+    _setBusy(device, false);
     if (stopped == null) {
       _setMessage('Failed to restart ${device.name}');
       return refresh(silent: true);
@@ -298,11 +298,11 @@ class DevicesCubit extends CubitSignal<DevicesState> {
         isBusy(device)) {
       return;
     }
-    _setBusy(device.id, true);
+    _setBusy(device, true);
     _progress(device, 'Deleting ${device.name}…');
     final ok = await _serviceFor(device).deleteSimulator(deviceId: device.id);
     _result(device, ok, 'Deleted ${device.name}', 'Failed to delete');
-    await _settle(device.id);
+    await _settle(device);
   }
 
   /// Erases a shut-down simulator / emulator's data (factory reset).
@@ -312,11 +312,11 @@ class DevicesCubit extends CubitSignal<DevicesState> {
         isBusy(device)) {
       return;
     }
-    _setBusy(device.id, true);
+    _setBusy(device, true);
     _progress(device, 'Wiping ${device.name}…');
     final ok = await _serviceFor(device).wipeData(deviceId: device.id);
     _result(device, ok, 'Wiped ${device.name}', 'Failed to wipe');
-    await _settle(device.id);
+    await _settle(device);
   }
 
   /// A loading toast for [device], replaced by its [_result].
@@ -340,28 +340,27 @@ class DevicesCubit extends CubitSignal<DevicesState> {
     if (slim == null || device.os != DeviceOs.ios || device.type.isPhysical) {
       return;
     }
-    if (stateValue.slimmed.contains(device.id) == on) return;
-    _setBusy(
-      device.id,
-      true,
-      '${on ? 'Slimming' : 'Restoring'} ${device.name}…',
-    );
+    if (stateValue.slimmed.contains(device.id) == on || isBusy(device)) {
+      return;
+    }
+    _setBusy(device, true, '${on ? 'Slimming' : 'Restoring'} ${device.name}…');
     try {
       await slim.setSlim(device.id, slim: on);
     } catch (e) {
       _setMessage('Slim failed for ${device.name}: $e');
     }
-    await _settle(device.id);
+    await _settle(device);
   }
 
-  Future<void> _settle(String deviceId) async {
+  Future<void> _settle(Device device) async {
     await Future<void>.delayed(kReloadAfterActionInterval);
-    _setBusy(deviceId, false);
+    _setBusy(device, false);
     await refresh(silent: true);
   }
 
-  void _setBusy(String id, bool busy, [String? message]) {
+  void _setBusy(Device device, bool busy, [String? message]) {
     if (isClosed) return;
+    final id = DevicesState.busyKey(device);
     emit(
       stateValue.copyWith(
         busy: busy

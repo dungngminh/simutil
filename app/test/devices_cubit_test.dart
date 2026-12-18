@@ -157,10 +157,17 @@ void main() {
       loadIos: false,
     );
     final off = emulator('off', DeviceState.shutdown);
-    final booted = emulator('off', DeviceState.booted);
+    // Once it runs, adb lists the emulator under its serial.
+    final booted = Device.android(
+      id: 'emulator-5554',
+      name: 'off',
+      state: DeviceState.booted,
+      type: DeviceType.simulator,
+    );
 
     final starting = cubit.launch(off);
-    expect(cubit.stateValue.busy, {'off'});
+    expect(cubit.isBusy(off), isTrue);
+    expect(cubit.isBusy(booted), isTrue);
     // A second start (an agent over MCP, while the row shows a spinner),
     // or a stop, delete or wipe from a stale device copy.
     await cubit.launch(off);
@@ -475,7 +482,7 @@ void main() {
     final stopping = cubit.shutdown(android.simulators.single);
     // Past the old fixed settle delay: the emulator still runs.
     await Future<void>.delayed(const Duration(milliseconds: 2500));
-    expect(cubit.stateValue.busy, contains('emulator-5554'));
+    expect(cubit.isBusy(android.simulators.single), isTrue);
 
     android.simulators = [emulator('Pixel', DeviceState.shutdown)];
     await stopping.timeout(const Duration(seconds: 5));

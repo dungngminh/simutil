@@ -173,6 +173,8 @@ List<McpTool> deviceTools(ToolContext c) => [
       final device = c.find(args);
       _checkIdle(c, device);
       await c.streams.closeStream(device.id);
+      // Closing awaits the session; a click may have started a command.
+      _checkIdle(c, device);
       await c.devices.shutdown(device);
       return c.text('Shut down ${device.name}');
     },
@@ -202,6 +204,7 @@ List<McpTool> deviceTools(ToolContext c) => [
     handler: (args) async {
       final device = c.find(args);
       final want = args['slim']! as bool;
+      _checkIdle(c, device);
       await c.slim.setSlim(device, on: want);
       return c.text('${device.name} slim: $want');
     },
