@@ -134,7 +134,11 @@ Future<void> configureDependencies({bool deviceWindow = false}) async {
       ),
       dispose: (cubit) => cubit.close(),
     )
-    ..registerLazySingleton<MaestroRunner>(MaestroRunner.new);
+    // A flow still running when SimUtil quits would keep driving devices.
+    ..registerLazySingleton<MaestroRunner>(
+      MaestroRunner.new,
+      dispose: (runner) => runner.stop(),
+    );
 }
 
 class _SimulatorSlimControl implements SlimControl {

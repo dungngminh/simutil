@@ -253,6 +253,11 @@ class ScenarioRunsCubit extends CubitSignal<List<ScenarioRun>> {
     String flow,
     Map<String, String> devices,
   ) async {
+    // Before [start]: a refused run must not show as the newest one, which
+    // would hide the running one in the panel.
+    if (maestro.running) {
+      throw StateError('A Maestro flow is already running; stop it first');
+    }
     final id = start(devices, source: flow);
     try {
       final result = await maestro.run(

@@ -95,27 +95,45 @@ class MaestroRunner {
       'then reopen SimUtil, or set the MAESTRO env var to its path.';
 
   /// The `maestro` binary: `$MAESTRO`, the default install under
-  /// `~/.maestro/bin`, a Homebrew install, then bare `maestro` on PATH.
-  static String resolveBinary() {
-    final env = Platform.environment;
-    final home = env['HOME'] ?? '';
+  /// `~/.maestro/bin`, a Homebrew install, then bare `maestro` on PATH. On
+  /// Windows the CLI is `maestro.bat` under `%USERPROFILE%` (there is no
+  /// `HOME`), which only runs through the shell (see [_runInShell]).
+  /// [environment], [isWindows] and [exists] are test seams.
+  static String resolveBinary({
+    Map<String, String>? environment,
+    bool? isWindows,
+    bool Function(String path)? exists,
+  }) {
+    final env = environment ?? Platform.environment;
+    final windows = isWindows ?? Platform.isWindows;
+    final found = exists ?? (String path) => File(path).existsSync();
+    final home = env[windows ? 'USERPROFILE' : 'HOME'] ?? '';
     for (final path in [
       ?env['MAESTRO'],
-      if (home.isNotEmpty) '$home/.maestro/bin/maestro',
-      '/opt/homebrew/bin/maestro',
-      '/usr/local/bin/maestro',
+      if (home.isNotEmpty)
+        windows
+            ? '$home\\.maestro\\bin\\maestro.bat'
+            : '$home/.maestro/bin/maestro',
+      if (!windows) ...['/opt/homebrew/bin/maestro', '/usr/local/bin/maestro'],
     ]) {
-      if (File(path).existsSync()) return path;
+      if (found(path)) return path;
     }
-    return 'maestro';
+    return windows ? 'maestro.bat' : 'maestro';
   }
+
+  /// Windows starts only `.exe` files directly; Maestro's CLI is a batch
+  /// file there.
+  static bool get _runInShell => Platform.isWindows;
 
   /// The installed Maestro version, or null when it cannot be run.
   Future<String?> version() async {
     try {
-      final result = await Process.run(_binary, [
-        '--version',
-      ], environment: _env);
+      final result = await Process.run(
+        _binary,
+        ['--version'],
+        environment: _env,
+        runInShell: _runInShell,
+      );
       if (result.exitCode != 0) return null;
       // The first non-banner line that looks like a version.
       final match = RegExp(r'\d+\.\d+\.\d+').firstMatch('${result.stdout}');
@@ -205,19 +223,18 @@ class MaestroRunner {
   }) async {
     if (_canceled) return null;
     final clock = Stopwatch()..start();
-    final process = await Process.start(_binary, [
-      '--device',
-      deviceId,
-      'test',
-      '--no-ansi',
-      flowPath,
-    ], environment: _env);
+    final process = await Process.start(
+      _binary,
+      ['--device', deviceId, 'test', '--no-ansi', flowPath],
+      environment: _env,
+      runInShell: _runInShell,
+    );
     _processes.add(process);
     try {
       // A stop that landed while the process was starting still needs to
       // kill it, since stop() did not see it yet.
       if (_canceled) {
-        process.kill();
+        _kill(process);
         return null;
       }
       var step = 0;
@@ -248,7 +265,7 @@ class MaestroRunner {
       try {
         await Future.wait([drain(process.stdout), drain(process.stderr)]);
       } catch (_) {
-        process.kill();
+        _kill(process);
         rethrow;
       }
       final code = await process.exitCode;
@@ -272,7 +289,17 @@ class MaestroRunner {
   void stop() {
     _canceled = true;
     for (final p in _processes) {
-      p.kill();
+      _kill(p);
+    }
+  }
+
+  /// Ends [process] and, on Windows, what it started: there it is the shell
+  /// running `maestro.bat`, and killing only that leaves Maestro's JVM.
+  static void _kill(Process process) {
+    if (_runInShell) {
+      Process.run('taskkill', ['/PID', '${process.pid}', '/T', '/F']).ignore();
+    } else {
+      process.kill();
     }
   }
 
