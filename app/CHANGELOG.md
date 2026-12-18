@@ -27,9 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Tapping an iOS simulator element by label (through MCP or a scenario)
-  presses the element that was found, even when several share the same
-  label, instead of the first of them.
+- Tapping an iOS simulator element by label through MCP presses the
+  element that was found, even when several share the same label, instead
+  of the first of them.
 - Clicking stop again while a device recording is still saving no longer
   starts a new, hidden recording.
 - Closing a device tile (or shutting the device down) while it records
