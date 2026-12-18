@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Starting a Maestro flow while another runs no longer hides the running
+  one in the Scenarios panel (with its Stop button).
+- Maestro flows run on Windows: SimUtil finds Maestro there and stops it
+  completely.
+- Quitting SimUtil stops a Maestro flow that is still running.
+
 ## [0.8.0] - 2026-12-18
 
 ### Added
