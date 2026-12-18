@@ -17,6 +17,7 @@ class LogcatDialog extends StatefulComponent {
     required this.device,
     required this.adbPath,
     required this.onClose,
+    this.maxLines = 500,
   });
 
   /// Target device whose logs are streamed.
@@ -28,14 +29,15 @@ class LogcatDialog extends StatefulComponent {
   /// Called when the user closes the dialog.
   final VoidCallback onClose;
 
+  /// How many lines stay in memory; older ones drop off the top. Keeps
+  /// the list fast on chatty devices.
+  final int maxLines;
+
   @override
   State<LogcatDialog> createState() => _LogcatDialogState();
 }
 
 class _LogcatDialogState extends State<LogcatDialog> {
-  /// Maximum number of lines to keep in memory.
-  /// Avoid performance issues when the list of lines is too large.
-  static const _maxLines = 500;
   final List<String> _lines = [];
   final List<String> _filteredLines = [];
 
@@ -103,15 +105,19 @@ class _LogcatDialogState extends State<LogcatDialog> {
   void _onNewLine(String line) {
     setState(() {
       _lines.add(line);
-      if (_lines.length > _maxLines) {
-        _lines.removeAt(0);
-      }
+      final dropped = _lines.length > component.maxLines
+          ? _lines.removeAt(0)
+          : null;
       _rebuildFiltered();
 
       if (_autoScroll) {
         _scrollIndex = _filteredLines.isEmpty ? 0 : _filteredLines.length - 1;
       } else {
-        if (_scrollIndex > 0) _scrollIndex--;
+        // Keep the selection on its line: it only moves up when a line
+        // above it left the buffer.
+        if (dropped != null && _isVisible(dropped) && _scrollIndex > 0) {
+          _scrollIndex--;
+        }
 
         _scrollIndex = _scrollIndex.clamp(
           0,
@@ -132,16 +138,13 @@ class _LogcatDialogState extends State<LogcatDialog> {
   void _rebuildFiltered() {
     _filteredLines
       ..clear()
-      ..addAll(
-        _filter.isEmpty
-            ? _lines
-            : _lines.where(
-                (l) =>
-                    _isDiagnostic(l) ||
-                    LogcatHelper.lineMatchesFilter(l, _filter),
-              ),
-      );
+      ..addAll(_filter.isEmpty ? _lines : _lines.where(_isVisible));
   }
+
+  bool _isVisible(String line) =>
+      _filter.isEmpty ||
+      _isDiagnostic(line) ||
+      LogcatHelper.lineMatchesFilter(line, _filter);
 
   /// adb's errors and SimUtil's own notes stay visible under any filter,
   /// so a filtered view still shows why logs stopped.

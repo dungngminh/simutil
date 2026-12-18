@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- In the Logcat view, the line you picked with the arrow keys stays selected while new logs come in.
+
 ## [1.3.1] - 2026-12-18
 
 ### Fixed
