@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An app update whose download stalls now fails after 30 seconds without data instead of hanging, and a failed update no longer leaves the half-downloaded file behind.
+
 ## [0.8.0] - 2026-12-18
 
 ### Added

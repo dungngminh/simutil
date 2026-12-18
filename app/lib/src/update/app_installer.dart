@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -151,37 +152,39 @@ final class _AppInstaller implements AppInstaller {
   Future<void> _swapBundle(AppUpdate update) async {
     final bundle = appBundleOf(Platform.resolvedExecutable)!;
     final dir = await Directory.systemTemp.createTemp('simutil-update');
-    final dmg = await _download(update, 'SimUtil-macos.dmg', dir);
-    final mount = '${dir.path}/mnt';
-    await Directory(mount).create();
-    _check(
-      await _exec.run(
-        'hdiutil',
-        arguments: [
-          'attach',
-          '-nobrowse',
-          '-readonly',
-          '-mountpoint',
-          mount,
-          dmg.path,
-        ],
-      ),
-      'hdiutil attach',
-    );
-    _progress(const UpdateProgress('Installing…'));
-    try {
-      final stale = Directory('$bundle.new');
-      if (stale.existsSync()) await stale.delete(recursive: true);
+    await _cleanUpOnError(dir, () async {
+      final dmg = await _download(update, 'SimUtil-macos.dmg', dir);
+      final mount = '${dir.path}/mnt';
+      await Directory(mount).create();
       _check(
         await _exec.run(
-          'ditto',
-          arguments: ['$mount/SimUtil.app', '$bundle.new'],
+          'hdiutil',
+          arguments: [
+            'attach',
+            '-nobrowse',
+            '-readonly',
+            '-mountpoint',
+            mount,
+            dmg.path,
+          ],
         ),
-        'copy new app',
+        'hdiutil attach',
       );
-    } finally {
-      await _exec.run('hdiutil', arguments: ['detach', mount, '-force']);
-    }
+      _progress(const UpdateProgress('Installing…'));
+      try {
+        final stale = Directory('$bundle.new');
+        if (stale.existsSync()) await stale.delete(recursive: true);
+        _check(
+          await _exec.run(
+            'ditto',
+            arguments: ['$mount/SimUtil.app', '$bundle.new'],
+          ),
+          'copy new app',
+        );
+      } finally {
+        await _exec.run('hdiutil', arguments: ['detach', mount, '-force']);
+      }
+    });
     await _relaunch([
       '/bin/sh',
       '-c',
@@ -194,15 +197,21 @@ final class _AppInstaller implements AppInstaller {
 
   Future<void> _runInstaller(AppUpdate update) async {
     final dir = await Directory.systemTemp.createTemp('simutil-update');
-    final setup = await _download(update, 'SimUtil-windows-x64-setup.exe', dir);
+    final setup = await _cleanUpOnError(
+      dir,
+      () => _download(update, 'SimUtil-windows-x64-setup.exe', dir),
+    );
     String quote(String s) => "'${s.replaceAll("'", "''")}'";
-    // The installer replaces files only once this process is gone.
+    // The installer replaces files only once this process is gone; the
+    // downloaded setup is removed after it ran.
     await Process.start('powershell', [
       '-NoProfile',
       '-Command',
       'Wait-Process -Id $pid -ErrorAction SilentlyContinue; '
           'Start-Process -Wait -FilePath ${quote(setup.path)} '
           "-ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'; "
+          'Remove-Item -Recurse -Force -LiteralPath ${quote(dir.path)} '
+          '-ErrorAction SilentlyContinue; '
           'Start-Process -FilePath ${quote(Platform.resolvedExecutable)}',
     ], mode: ProcessStartMode.detached);
     _progress(const UpdateProgress('Restarting…', 1));
@@ -219,8 +228,13 @@ final class _AppInstaller implements AppInstaller {
       saveAs: '${File(appImage).uri.pathSegments.last}.part',
     );
     _progress(const UpdateProgress('Installing…'));
-    _check(await _exec.run('chmod', arguments: ['+x', file.path]), 'chmod');
-    await file.rename(appImage);
+    try {
+      _check(await _exec.run('chmod', arguments: ['+x', file.path]), 'chmod');
+      await file.rename(appImage);
+    } catch (_) {
+      if (file.existsSync()) await file.delete();
+      rethrow;
+    }
     await _relaunch([appImage]);
   }
 
@@ -238,23 +252,22 @@ final class _AppInstaller implements AppInstaller {
     final expected = checksumFor(
       await _get(
         Uri.parse('$base/checksums.txt'),
-        (response) => utf8.decodeStream(response),
+        (response) => utf8.decodeStream(response.timeout(_idleTimeout)),
       ),
       asset,
     );
     if (expected == null) throw StateError('No checksum for $asset');
-    await _get(Uri.parse('$base/$asset'), (response) async {
+    await _get(Uri.parse('$base/$asset'), (response) {
       final total = response.contentLength;
-      final sink = file.openWrite();
-      var received = 0;
       var reported = -1;
-      try {
-        await for (final chunk in response) {
-          sink.add(chunk);
-          received += chunk.length;
+      return saveDownload(
+        response,
+        file,
+        idleTimeout: _idleTimeout,
+        onBytes: (received) {
           // One update per percent, not per chunk.
           final percent = total > 0 ? received * 100 ~/ total : -1;
-          if (percent == reported && total > 0) continue;
+          if (percent == reported && total > 0) return;
           reported = percent;
           _progress(
             UpdateProgress(
@@ -264,10 +277,8 @@ final class _AppInstaller implements AppInstaller {
               total > 0 ? received / total : null,
             ),
           );
-        }
-      } finally {
-        await sink.close();
-      }
+        },
+      );
     });
     _progress(const UpdateProgress('Verifying download…'));
     final actual = (await sha256.bind(file.openRead()).first).toString();
@@ -288,13 +299,28 @@ final class _AppInstaller implements AppInstaller {
       ..connectionTimeout = const Duration(seconds: 10)
       ..userAgent = 'simutil-desktop';
     try {
-      final response = await (await client.getUrl(uri)).close();
+      final response = await (await client.getUrl(
+        uri,
+      )).close().timeout(_idleTimeout);
       if (response.statusCode != HttpStatus.ok) {
         throw HttpException('HTTP ${response.statusCode}', uri: uri);
       }
       return await read(response);
     } finally {
       client.close(force: true);
+    }
+  }
+
+  /// How long a download may go without data before it fails.
+  static const _idleTimeout = Duration(seconds: 30);
+
+  /// Runs [step]; if it throws, removes [dir] (the download) first.
+  Future<T> _cleanUpOnError<T>(Directory dir, Future<T> Function() step) async {
+    try {
+      return await step();
+    } catch (_) {
+      if (dir.existsSync()) await dir.delete(recursive: true);
+      rethrow;
     }
   }
 
@@ -317,5 +343,33 @@ final class _AppInstaller implements AppInstaller {
     if (!result.success) {
       throw StateError('$step failed: ${result.stderr.trim()}');
     }
+  }
+}
+
+/// Writes [body] to [file], reporting the bytes so far to [onBytes].
+///
+/// A body that sends nothing for [idleTimeout] (a stalled connection) fails
+/// with a [TimeoutException] instead of waiting forever. On any failure the
+/// partial [file] is removed.
+@visibleForTesting
+Future<void> saveDownload(
+  Stream<List<int>> body,
+  File file, {
+  required Duration idleTimeout,
+  void Function(int received)? onBytes,
+}) async {
+  final sink = file.openWrite();
+  var received = 0;
+  try {
+    await for (final chunk in body.timeout(idleTimeout)) {
+      sink.add(chunk);
+      received += chunk.length;
+      onBytes?.call(received);
+    }
+    await sink.close();
+  } catch (_) {
+    await sink.close().catchError((Object _) {});
+    if (file.existsSync()) await file.delete();
+    rethrow;
   }
 }
