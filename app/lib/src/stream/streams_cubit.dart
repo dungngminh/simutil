@@ -135,7 +135,10 @@ class StreamsCubit extends CubitSignal<StreamsState> {
     try {
       session = await _create(device);
     } catch (e) {
-      if (_queued.remove(device.id) == ticket) {
+      // A start replaced meanwhile (closed and opened again) keeps its
+      // ticket: only this one's tile fails.
+      if (_queued[device.id] == ticket) {
+        _queued.remove(device.id);
         _update(device.id, (e0) => e0.copyWith(status: SessionFailed('$e')));
       }
       return;

@@ -187,4 +187,25 @@ void main() {
     gates.last.complete();
     expect((await live).status, isA<SessionLive>());
   });
+
+  test('a failing start does not stall the one that replaced it', () async {
+    final gate = Completer<void>();
+    var starts = 0;
+    final streams = StreamsCubit((d) async {
+      if (starts++ == 0) {
+        await gate.future;
+        throw StateError('adb went away');
+      }
+      return _Session(d.id);
+    });
+    final c = context(streams);
+    unawaited(streams.open(_device));
+    await Future<void>.delayed(Duration.zero);
+    // Closed and opened again while the first start still runs.
+    await streams.closeStream(_device.id);
+    unawaited(streams.open(_device));
+    gate.complete();
+
+    expect((await c.live(_device)).status, isA<SessionLive>());
+  });
 }
