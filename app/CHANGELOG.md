@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On macOS, Android emulators now show up when the Android SDK is
+  installed with Homebrew (`android-commandlinetools`) and SimUtil is
+  opened from Finder or the Dock.
 - When an Android emulator does not confirm that a recording stopped, the
   recording stays active and shows the error, so stopping it again
   retries instead of starting a new recording.

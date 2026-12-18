@@ -2,6 +2,10 @@
 
 ## 1.7.0
 
+- `AndroidDeviceService.getAndroidHome` falls back to a Homebrew
+  `android-commandlinetools` SDK (`/opt/homebrew/share/...` or
+  `/usr/local/share/...`) on macOS when `ANDROID_HOME` /
+  `ANDROID_SDK_ROOT` are unset and `~/Library/Android/sdk` is missing.
 - `AndroidDeviceService.getSimulators` / `getPhysicalDevices` throw a
   `DeviceListException` when `emulator -list-avds` or `adb devices` exits
   non-zero, times out or fails otherwise (e.g. while adb restarts). They

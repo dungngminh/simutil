@@ -63,11 +63,19 @@ class AndroidDeviceService implements DeviceService {
   bool _pathExists(String path) =>
       _fileExists?.call(path) ?? File(path).existsSync();
 
+  /// [_pathExists] for directories: `File.existsSync` is false for them.
+  bool _dirExists(String path) =>
+      _fileExists?.call(path) ?? Directory(path).existsSync();
+
   bool get _hasAdb => adbPath == 'adb' || _pathExists(adbPath);
 
   bool get _hasSdkEmulator => _pathExists(emulatorPath);
 
-  /// Resolved Android SDK root.
+  /// Resolved Android SDK root: the override, `ANDROID_HOME` /
+  /// `ANDROID_SDK_ROOT`, then the Android Studio default. On macOS a
+  /// Homebrew `android-commandlinetools` SDK is used when the default is
+  /// missing, since apps opened from Finder do not see the shell's
+  /// `ANDROID_HOME`.
   String getAndroidHome() {
     final override = _androidHomeOverride;
     if (override != null && override.isNotEmpty) return override;
@@ -79,7 +87,13 @@ class AndroidDeviceService implements DeviceService {
 
     final home = _env['HOME'] ?? '';
     if (Platform.isLinux) return '$home/Android/Sdk';
-    return '$home/Library/Android/sdk';
+    final studioSdk = '$home/Library/Android/sdk';
+    if (!_isMacOS || _dirExists(studioSdk)) return studioSdk;
+    const brewSdks = [
+      '/opt/homebrew/share/android-commandlinetools',
+      '/usr/local/share/android-commandlinetools',
+    ];
+    return brewSdks.firstWhere(_dirExists, orElse: () => studioSdk);
   }
 
   /// Path to `adb`: SDK `platform-tools`, then Homebrew / winget installs,
