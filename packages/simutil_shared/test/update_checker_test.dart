@@ -199,6 +199,17 @@ void main() {
       expect(info?.latestVersion, '1.2.0');
     });
 
+    test('force throws when the feed cannot be read', () async {
+      await appState.update((s) => s.copyWith(latestKnownVersion: '1.0.0'));
+
+      await expectLater(
+        checker(InstallSource.homebrew, null).check('1.0.0', force: true),
+        throwsA(isA<UpdateCheckFailed>()),
+      );
+      expect((await appState.load()).lastUpdateCheck, now);
+      expect((await appState.load()).latestKnownVersion, '1.0.0');
+    });
+
     test('opt-out env skips everything', () async {
       expect(
         await checker(

@@ -36,7 +36,16 @@ class UpgradeCommand extends SimutilCommand {
 
   @override
   Future<int> run() async {
-    final update = await updateChecker?.check(version, force: true);
+    final UpdateInfo? update;
+    try {
+      update = await updateChecker?.check(version, force: true);
+    } on UpdateCheckFailed {
+      logger.err(
+        'Could not check for a newer simutil release. '
+        'Check your connection and try again.',
+      );
+      return 1;
+    }
     if (update == null) {
       logger.success('Simutil v$version is up to date.');
       return 0;

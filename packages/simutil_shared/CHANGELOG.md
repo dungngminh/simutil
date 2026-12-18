@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- `UpdateChecker.check(force: true)` throws the new `UpdateCheckFailed`
+  when the release feed cannot be read, instead of returning `null` as if
+  the installed version were the newest.
+
 ## 1.1.2
 
 - `SettingsService` adds missing `theme:` / `last_selected_device_id:` keys

@@ -5,13 +5,15 @@ import 'package:simutil_shared/simutil_shared.dart';
 import 'package:test/test.dart';
 
 class _FakeChecker implements UpdateChecker {
-  _FakeChecker(this.info);
+  _FakeChecker(this.info, {this.offline = false});
   final UpdateInfo? info;
+  final bool offline;
   bool? forced;
 
   @override
   Future<UpdateInfo?> check(String currentVersion, {bool force = false}) async {
     forced = force;
+    if (offline) throw const UpdateCheckFailed();
     return info;
   }
 }
@@ -19,8 +21,13 @@ class _FakeChecker implements UpdateChecker {
 class _RecordingLogger extends Logger {
   final lines = <String>[];
 
+  final errors = <String>[];
+
   @override
   void info(String? message, {LogStyle? style}) => lines.add('$message');
+
+  @override
+  void err(String? message, {LogStyle? style}) => errors.add('$message');
 }
 
 void main() {
@@ -71,6 +78,14 @@ void main() {
   test('does nothing when up to date', () async {
     expect(await upgrade(null), 0);
     expect(ran, isEmpty);
+  });
+
+  test('fails instead of claiming up to date when offline', () async {
+    final checker = _FakeChecker(null, offline: true);
+    expect(await upgrade(null, checker: checker), 1);
+    expect(ran, isEmpty);
+    expect(logger.errors.single, contains('Could not check'));
+    expect(logger.lines.join(), isNot(contains('up to date')));
   });
 
   test('source checkouts only print the releases link', () async {

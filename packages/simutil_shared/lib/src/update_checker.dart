@@ -124,8 +124,23 @@ abstract interface class UpdateChecker {
   }) = _UpdateChecker;
 
   /// Returns the newer release, or `null` when up to date, disabled, or
-  /// offline. [force] skips the opt-out env and cache. Never throws.
+  /// offline.
+  ///
+  /// [force] skips the opt-out env and cache, and throws
+  /// [UpdateCheckFailed] when the release feed cannot be read, so an
+  /// explicit check does not report "up to date" while offline. Without
+  /// [force] it never throws.
   Future<UpdateInfo?> check(String currentVersion, {bool force = false});
+}
+
+/// A forced [UpdateChecker.check] could not read the release feed
+/// (offline, timeout, rate limit, unexpected response).
+class UpdateCheckFailed implements Exception {
+  /// Creates the failure.
+  const UpdateCheckFailed();
+
+  @override
+  String toString() => 'UpdateCheckFailed: could not read the release feed';
 }
 
 final class _UpdateChecker implements UpdateChecker {
@@ -163,16 +178,20 @@ final class _UpdateChecker implements UpdateChecker {
       final last = state.lastUpdateCheck;
       final now = _now();
       if (force || last == null || now.difference(last) >= interval) {
-        latest = await _fetchLatest(source) ?? latest;
+        final fetched = await _fetchLatest(source);
+        latest = fetched ?? latest;
         // Stamp even on failure so offline users aren't re-queried each run.
         await _appState.update(
           (s) => s.copyWith(lastUpdateCheck: now, latestKnownVersion: latest),
         );
+        if (force && fetched == null) throw const UpdateCheckFailed();
       }
       if (latest == null || !isNewerVersion(latest, currentVersion)) {
         return null;
       }
       return UpdateInfo(latestVersion: latest, source: source);
+    } on UpdateCheckFailed {
+      rethrow;
     } catch (_) {
       return null;
     }
