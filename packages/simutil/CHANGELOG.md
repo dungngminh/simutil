@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `simutil upgrade` without a connection says it could not check for a new release, instead of claiming you are up to date.
+
 ## [1.3.1] - 2026-12-18
 
 ### Fixed
