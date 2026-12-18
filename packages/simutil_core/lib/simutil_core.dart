@@ -17,6 +17,7 @@ export 'src/device_service.dart';
 export 'src/isolate_runner.dart';
 export 'src/models/device.dart';
 export 'src/models/device_launch_exception.dart';
+export 'src/models/device_list_exception.dart';
 export 'src/models/device_os.dart';
 export 'src/models/device_state.dart';
 export 'src/models/device_type.dart';
