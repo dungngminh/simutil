@@ -78,16 +78,27 @@ class ToolContext {
   /// Opens a stream when needed and waits until input works. A failed stream
   /// (e.g. opened while an emulator was still offline) is reopened once.
   Future<DeviceSession> live(Device device) async {
-    if (streams.sessionFor(device.id)?.status is SessionFailed) {
+    // Also a start that failed before it had a session.
+    if (_status(device.id) is SessionFailed) {
       await streams.closeStream(device.id);
     }
-    if (!streams.stateValue.isOpen(device.id)) await streams.open(device);
+    if (!streams.stateValue.isOpen(device.id)) {
+      await streams.open(device);
+      // [StreamsCubit.open] showed its window instead: that window runs its
+      // own engine and session, which this one cannot reach.
+      if (!streams.stateValue.isOpen(device.id)) {
+        throw StateError(
+          '${device.name} is streaming in its own window; move it back to '
+          'the main window to control it from here',
+        );
+      }
+    }
+    // Opened by someone else (a click, a headless start, another call) and
+    // still waiting for its session.
+    await streams.opened(device.id);
     final session = streams.sessionFor(device.id);
     if (session == null) {
-      final status = streams.stateValue.entries
-          .where((e) => e.device.id == device.id)
-          .firstOrNull
-          ?.status;
+      final status = _status(device.id);
       throw StateError(switch (status) {
         SessionFailed(:final message) => message,
         _ => 'Could not stream ${device.name}',
@@ -141,4 +152,10 @@ class ToolContext {
         ?.recordingSince;
     return since == null ? null : DateTime.now().difference(since).inSeconds;
   }
+
+  /// [deviceId]'s tile status, null when it has none.
+  SessionStatus? _status(String deviceId) => streams.stateValue.entries
+      .where((e) => e.device.id == deviceId)
+      .firstOrNull
+      ?.status;
 }

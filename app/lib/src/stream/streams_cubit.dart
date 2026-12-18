@@ -72,6 +72,13 @@ class StreamsCubit extends CubitSignal<StreamsState> {
   /// stale queued start is skipped.
   final _queued = <String, Object>{};
 
+  /// Per device, the [open] still waiting for its start to run.
+  final _opening = <String, Future<void>>{};
+
+  /// Completes once [deviceId]'s pending start ran (or was skipped): its
+  /// tile shows from [open] on, its session only after that.
+  Future<void> opened(String deviceId) => _opening[deviceId] ?? Future.value();
+
   /// Adds [device]'s tile as connecting and queues its session start;
   /// completes once that start ran (or was skipped). Opening a device that
   /// is already open does nothing. [here] skips [openElsewhere].
@@ -88,9 +95,11 @@ class StreamsCubit extends CubitSignal<StreamsState> {
     ]);
     final ticket = _queued[device.id] = Object();
     final done = Completer<void>();
+    _opening[device.id] = done.future;
     _startQueue.add((device, ticket, done));
     unawaited(_drain());
     await done.future;
+    if (_opening[device.id] == done.future) _opening.remove(device.id);
   }
 
   Future<void> _drain() async {
