@@ -8,6 +8,10 @@
   return an empty list, which read as every device gone. Without Xcode
   (`xcrun` cannot find the tool, its developer path is invalid or gone,
   or it is missing) they still list nothing. Needs `simutil_core` 1.6.0.
+- `SimulatorRecorder.stop()` during `start()` stops the pending
+  `simctl io recordVideo` right away instead of waiting up to 15 s for it
+  to report `Recording started`; that `start()` then throws a
+  `StateError` and no recording is kept.
 
 ## 1.5.0
 

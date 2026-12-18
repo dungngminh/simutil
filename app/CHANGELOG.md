@@ -27,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Quitting SimUtil on macOS with Cmd+Q, the menu or the Dock now stops
+  its streams, recordings and helper processes, like closing the window
+  does; before, adb kept running in the background.
+- Quitting SimUtil while an iOS simulator's recording is still starting
+  no longer leaves the recording running, and closing its stream then
+  stops the recording right away.
 - A right or middle click on a stream no longer taps the device, and taps
   on the iPhone's Dynamic Island reach the simulator.
 - Characters typed with Option (macOS) or AltGr (Windows), such as `@` on

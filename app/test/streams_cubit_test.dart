@@ -15,8 +15,14 @@ class _FakeSession implements DeviceSession {
   /// Completes the pending [start].
   final gate = Completer<void>();
 
+  /// What [stop] waits for; set to make it hang.
+  Future<void>? stopGate;
+
   @override
-  Future<void> stop() async => stopped = true;
+  Future<void> stop() async {
+    await stopGate;
+    stopped = true;
+  }
 
   @override
   Future<void> start() {
@@ -40,13 +46,13 @@ class _FakeSession implements DeviceSession {
 }
 
 /// Records like a real session: [isRecording] turns false as soon as a
-/// stop begins, and the stop finishes when [stopGate] opens.
+/// stop begins, and the stop finishes when [recordingStopGate] opens.
 class _RecordingSession extends _FakeSession {
   _RecordingSession(super.deviceId);
 
   int starts = 0;
   bool _recording = false;
-  Completer<void>? stopGate;
+  Completer<void>? recordingStopGate;
 
   @override
   bool get isRecording => _recording;
@@ -60,7 +66,7 @@ class _RecordingSession extends _FakeSession {
   @override
   Future<String?> stopRecording() async {
     _recording = false;
-    await stopGate?.future;
+    await recordingStopGate?.future;
     return '/tmp/saved.mp4';
   }
 }
@@ -72,6 +78,36 @@ void main() {
     state: state,
     type: DeviceType.simulator,
   );
+
+  test('close() stops every session and does not wait on one that '
+      'hangs', () async {
+    final sessions = <String, _FakeSession>{
+      'A': _FakeSession('A')
+        ..gate.complete()
+        ..stopGate = Completer<void>().future,
+      'B': _FakeSession('B')..gate.complete(),
+    };
+    final cubit = StreamsCubit(
+      (device) async => sessions[device.id]!,
+      stopLimit: const Duration(milliseconds: 200),
+    );
+    for (final id in sessions.keys) {
+      await cubit.open(
+        Device.android(
+          id: id,
+          name: id,
+          state: DeviceState.booted,
+          type: DeviceType.simulator,
+        ),
+      );
+    }
+    await pumpEventQueue();
+    expect(sessions.values.every((s) => s.started), isTrue);
+
+    await cubit.close().timeout(const Duration(seconds: 2));
+    expect(sessions['A']!.stopped, isFalse);
+    expect(sessions['B']!.stopped, isTrue);
+  });
 
   test('a device streaming in its own window opens no tile', () async {
     var created = 0;
@@ -170,10 +206,10 @@ void main() {
     });
 
     test('a second click while it saves does not start a new one', () async {
-      session.stopGate = Completer();
+      session.recordingStopGate = Completer();
       final first = cubit.toggleRecording('UDID', '/tmp');
       final second = cubit.toggleRecording('UDID', '/tmp');
-      session.stopGate!.complete();
+      session.recordingStopGate!.complete();
 
       expect(await first, '/tmp/saved.mp4');
       expect(await second, '/tmp/saved.mp4');
