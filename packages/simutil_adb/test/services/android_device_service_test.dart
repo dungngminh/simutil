@@ -518,11 +518,12 @@ void main() {
 
     AndroidDeviceService launcher({
       bool isMacOS = false,
+      bool isWindows = false,
     }) => AndroidDeviceService(
       FakeCommandExec((_, _) => null),
       androidHomeOverride: sdkDir.path,
       environment: {'ANDROID_AVD_HOME': '${sdkDir.path}/avd'},
-      isWindows: false,
+      isWindows: isWindows,
       isMacOS: isMacOS,
       launchGracePeriod: const Duration(milliseconds: 50),
       startProcess: (executable, arguments, {mode = ProcessStartMode.normal}) {
@@ -541,6 +542,16 @@ void main() {
       expect(starts.single.args, ['@Pixel_7', '-no-audio']);
       expect(starts.single.mode, ProcessStartMode.detachedWithStdio);
     });
+
+    test(
+      'starts it attached on Windows, so netsimd opens no console',
+      () async {
+        await launcher(isWindows: true).launchDevice(deviceId: 'Pixel_7');
+
+        expect(starts.single.executable, endsWith('emulator.exe'));
+        expect(starts.single.mode, ProcessStartMode.normal);
+      },
+    );
 
     test('returns while the emulator keeps running', () async {
       await launcher()
