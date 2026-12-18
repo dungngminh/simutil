@@ -7,14 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Dark mode switch in a running device's context menu, for Android
+  emulators and phones and iOS simulators.
+
+### Changed
+
+- Scenarios now run [Maestro](https://maestro.dev) flows instead of the
+  built-in step format: pick which streamed devices to run on (or all of them)
+  and the same flow runs on them at once, in parallel. A Samples menu loads
+  ready-made example flows for Android and iOS, and the starting flow
+  matches the devices you stream. While a flow runs, each step shows beside
+  its line whether it is running, passed or failed (hover a failure for the
+  reason, per device). The devices list (a button above the editor) picks
+  where to run, shows each device's step progress, and opens one device's
+  log and steps; the eraser button clears past results. Flows an agent runs
+  show in the editor too. Needs the Maestro CLI installed.
+
 ### Fixed
 
-- The scenario editor no longer breaks when typing at the very start of
-  the text, and its suggestions can be picked with the mouse.
 - A right or middle click on a stream no longer taps the device, and taps
   on the iPhone's Dynamic Island reach the simulator.
 - Characters typed with Option (macOS) or AltGr (Windows), such as `@` on
   a German keyboard, reach the device.
+- An Android device's stream on macOS (over USB or Wi-Fi) recovers after
+  a decoding error (for example after the Mac wakes from sleep) instead of
+  freezing until the phone sends a full frame on its own.
+- Choosing Slim twice while the simulator reboots no longer reboots it a
+  second time.
+- A stream tile no longer stays lifted when its stream closes while it is
+  being dragged.
+- When a device cannot open in its own window, the error is shown.
+- Tapping an iOS simulator element by label through MCP presses the
+  element that was found, even when several share the same label, instead
+  of the first of them.
+- Clicking stop again while a device recording is still saving no longer
+  starts a new, hidden recording.
+- Closing a device tile (or shutting the device down) while it records
+  saves the video and shows it like any other recording.
+- A double click on the grid recording button starts one recording, not
+  two.
+- Closing an iOS simulator tile while its stream is still connecting no
+  longer leaves the simulator's capture running in the background.
+- Windows: recordings and screenshots of Android devices connected over
+  Wi-Fi are saved again (their name contained a `:`), and "Show in
+  Explorer" selects the file.
+- A settings file SimUtil cannot read (for example after editing it by
+  hand) is kept as `desktop-settings.json.bak` instead of being replaced
+  by the next change, which kept only that one setting.
 
 ## [0.7.1] - 2026-12-13
 

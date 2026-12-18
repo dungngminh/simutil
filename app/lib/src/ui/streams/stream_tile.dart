@@ -157,35 +157,39 @@ class _StreamTileState extends State<StreamTile> {
                     onLongPressCancel: widget.drag?.end,
                     onSecondaryTap: () =>
                         showDeviceContextMenu(context, entry.device),
-                    child: thumbnail
-                        ? _ThumbnailHeader(entry: entry)
-                        // A Duo's rotate buttons follow its orientation.
-                        : ListenableBuilder(
-                            listenable: Listenable.merge([
-                              if (session case final IosSimSession s
-                                  when s.isDuo)
-                                s.quarterTurns,
-                            ]),
-                            builder: (context, _) => StreamTileHeader(
-                              entry: entry,
-                              session: session,
-                              showResolution:
-                                  mode == StreamTileMode.spotlight ||
-                                  mode == StreamTileMode.window,
-                              actions: _tileActions(
-                                context,
-                                entry,
-                                session,
-                                mode,
-                                showFrame,
-                                canRecord: !otherRecording,
-                                typing: typing,
-                                onKeyboard: () => typing
-                                    ? _keyboard.unfocus()
-                                    : _keyboard.requestFocus(),
+                    child: MouseRegion(
+                      // So a right click finds its menu's state loaded.
+                      onEnter: (_) => prefetchDeviceMenu(entry.device),
+                      child: thumbnail
+                          ? _ThumbnailHeader(entry: entry)
+                          // A Duo's rotate buttons follow its orientation.
+                          : ListenableBuilder(
+                              listenable: Listenable.merge([
+                                if (session case final IosSimSession s
+                                    when s.isDuo)
+                                  s.quarterTurns,
+                              ]),
+                              builder: (context, _) => StreamTileHeader(
+                                entry: entry,
+                                session: session,
+                                showResolution:
+                                    mode == StreamTileMode.spotlight ||
+                                    mode == StreamTileMode.window,
+                                actions: _tileActions(
+                                  context,
+                                  entry,
+                                  session,
+                                  mode,
+                                  showFrame,
+                                  canRecord: !otherRecording,
+                                  typing: typing,
+                                  onKeyboard: () => typing
+                                      ? _keyboard.unfocus()
+                                      : _keyboard.requestFocus(),
+                                ),
                               ),
                             ),
-                          ),
+                    ),
                   ),
                   Expanded(
                     child: InstallDropTarget(
@@ -443,18 +447,18 @@ List<TileAction> _tileActions(
         onPressed: entry.recording
             ? null
             : () async {
+                // Read before closing: this tile is gone afterwards, so its
+                // context could no longer show the error.
+                final devices = context.read<DevicesCubit>();
                 await streams.closeStream(device.id);
                 try {
                   await getIt<DeviceWindows>().open(device);
                 } catch (e) {
                   // No window: stream it in the grid again.
                   unawaited(streams.open(device, here: true));
-                  if (!context.mounted) return;
-                  showNotice(
-                    context,
-                    'Could not open ${device.name} in its own window',
-                    subtitle: '$e',
-                    tone: NoticeTone.error,
+                  devices.notify(
+                    'Could not open ${device.name} in its own window: $e',
+                    error: true,
                   );
                 }
               },
