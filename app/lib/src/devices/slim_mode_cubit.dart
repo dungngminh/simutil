@@ -50,10 +50,31 @@ class SlimModeCubit extends CubitSignal<SlimModeState> {
     _store?.write(_key, {'enabled': change.nextState.enabled});
   }
 
-  /// Slims or restores one simulator, keeping its stream.
+  /// Slim changes in flight per simulator, with the state they aim for.
+  /// The slimmed list only updates after the reboot, so a second click (or
+  /// the mode switch) meanwhile would reboot the simulator again.
+  final _changing = <String, ({bool on, Future<void> done})>{};
+
+  /// Slims or restores one simulator, keeping its stream. A call while the
+  /// same change runs waits for it (an agent's `set_slim`, a scenario's
+  /// slim step); one for the opposite state returns at once.
   Future<void> setSlim(Device device, {required bool on}) async {
     if (device.os != DeviceOs.ios || device.type.isPhysical) return;
+    if (_changing[device.id] case final running?) {
+      if (running.on == on) await running.done;
+      return;
+    }
     if (_devices.stateValue.slimmed.contains(device.id) == on) return;
+    final done = _apply(device, on: on);
+    _changing[device.id] = (on: on, done: done);
+    try {
+      await done;
+    } finally {
+      _changing.remove(device.id);
+    }
+  }
+
+  Future<void> _apply(Device device, {required bool on}) async {
     final reopen = _streams.stateValue.isOpen(device.id);
     if (reopen) await _streams.closeStream(device.id);
     await _devices.setSlim(device, on: on);

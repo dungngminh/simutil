@@ -6,6 +6,7 @@ import 'package:simutil_adb/simutil_adb.dart';
 import 'package:simutil_app/src/devices/slim_mode_cubit.dart';
 import 'package:simutil_app/src/recording/recording_lock.dart';
 import 'package:simutil_app/src/devices/devices_cubit.dart';
+import 'package:simutil_app/src/maestro/maestro_runner.dart';
 import 'package:simutil_app/src/recording/grid_recorder.dart';
 import 'package:simutil_app/src/recording/saved_recordings.dart';
 import 'package:simutil_app/src/scenarios/scenario_runs_cubit.dart';
@@ -19,6 +20,7 @@ import 'package:simutil_app/src/stream/touch_marks.dart';
 import 'package:simutil_app/src/update/app_installer.dart';
 import 'package:simutil_app/src/update/app_update_cubit.dart';
 import 'package:simutil_app/src/windows/device_windows.dart';
+import 'package:simutil_app/src/devices/device_appearance.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:simutil_apple/simutil_apple.dart';
 import 'package:simutil_core/simutil_core.dart';
@@ -59,6 +61,12 @@ Future<void> configureDependencies({bool deviceWindow = false}) async {
     )
     ..registerSingleton<IOSDeviceService>(IOSDeviceService(exec))
     ..registerSingleton<IosAutomation>(IosAutomation(exec))
+    ..registerSingleton<DeviceAppearance>(
+      DeviceAppearance(
+        exec,
+        adbPath: () => getIt<AndroidDeviceService>().adbPath,
+      ),
+    )
     ..registerSingleton<XcodeCacheService>(XcodeCacheService(exec))
     ..registerLazySingleton<DevicesCubit>(
       () => DevicesCubit(
@@ -125,7 +133,8 @@ Future<void> configureDependencies({bool deviceWindow = false}) async {
         store: getIt<DesktopSettingsStore>(),
       ),
       dispose: (cubit) => cubit.close(),
-    );
+    )
+    ..registerLazySingleton<MaestroRunner>(MaestroRunner.new);
 }
 
 class _SimulatorSlimControl implements SlimControl {
@@ -144,14 +153,23 @@ class _SimulatorSlimControl implements SlimControl {
 /// Closes cubits and stops the shell-command isolate.
 Future<void> disposeDependencies() => getIt.reset();
 
-/// Releases streams (device windows' too) and recordings, then closes the
-/// window and quits.
-Future<void> quitApp() async {
+Future<void>? _released;
+
+/// Releases streams (device windows' too), recordings and the processes
+/// behind them (adb, scrcpy, ffmpeg…), once; they would outlive the app.
+Future<void> releaseApp() => _released ??= () async {
   try {
     await getIt<DeviceWindows>().closeAll();
     await disposeDependencies();
   } catch (e, s) {
     debugPrint('Dispose on quit failed: $e\n$s');
+  }
+}();
+
+/// [releaseApp], then closes the window and quits.
+Future<void> quitApp() async {
+  try {
+    await releaseApp();
   } finally {
     await windowManager.destroy();
   }

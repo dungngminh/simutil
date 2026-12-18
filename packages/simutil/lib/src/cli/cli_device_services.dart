@@ -11,11 +11,16 @@ class CliDeviceServices {
   /// Creates services keyed by [DeviceOs].
   ///
   /// Defaults to adb and simctl services backed by a synchronous
-  /// `CommandExec()`; pass [services] to inject fakes in tests.
-  CliDeviceServices({Map<DeviceOs, DeviceService>? services})
-    : _services = services ?? _defaultServices(CommandExec());
+  /// `CommandExec()`; pass [services] to inject fakes in tests. Lists that
+  /// fail to load are reported to [warnings] (stderr by default).
+  CliDeviceServices({
+    Map<DeviceOs, DeviceService>? services,
+    StringSink? warnings,
+  }) : _services = services ?? _defaultServices(CommandExec()),
+       _warnings = warnings ?? stderr;
 
   final Map<DeviceOs, DeviceService> _services;
+  final StringSink _warnings;
 
   static Map<DeviceOs, DeviceService> _defaultServices(CommandExec exec) => {
     DeviceOs.android: AndroidDeviceService(exec),
@@ -34,13 +39,24 @@ class CliDeviceServices {
     for (final MapEntry(key: os, value: service) in _services.entries) {
       if (os == DeviceOs.android && !android) continue;
       if (os == DeviceOs.ios && (!ios || !Platform.isMacOS)) continue;
-      if (emulator) devices.addAll(await service.getSimulators());
-      if (physical) devices.addAll(await service.getPhysicalDevices());
+      if (emulator) devices.addAll(await _list(service.getSimulators));
+      if (physical) devices.addAll(await _list(service.getPhysicalDevices));
     }
     if (runningOnly) {
       return devices.where((d) => d.isRunning).toList();
     }
     return devices;
+  }
+
+  /// One list of [listDevices]; a failed one is reported and skipped, so
+  /// the other platforms still list.
+  Future<List<Device>> _list(Future<List<Device>> Function() load) async {
+    try {
+      return await load();
+    } on DeviceListException catch (e) {
+      _warnings.writeln('Warning: could not list devices: $e');
+      return const [];
+    }
   }
 
   /// Resolves [id] to a single [Device], using [osHint] when ids collide.

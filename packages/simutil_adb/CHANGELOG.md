@@ -1,7 +1,14 @@
 # Changelog
 
-## 1.6.1
+## 1.7.0
 
+- `AndroidDeviceService.getSimulators` / `getPhysicalDevices` throw a
+  `DeviceListException` when `emulator -list-avds` or `adb devices` exits
+  non-zero, times out or fails otherwise (e.g. while adb restarts). They
+  used to return an empty list, which read as every device gone. When
+  only the `adb devices` check for running emulators fails,
+  `getSimulators` throws too instead of listing them all as shut down. An
+  `emulator` or `adb` that cannot be started still lists nothing.
 - `EmulatorGrpcSession.stopRecording` throws a `StateError` when the
   emulator does not confirm `screenrecord stop` (adb fails, times out or
   answers `KO`), and keeps the recording active so the caller can retry;
