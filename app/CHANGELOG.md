@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An Android emulator starts again when its back and front camera use
+  the same source (for example both emulated or both off).
+
 ## [0.8.0] - 2026-12-18
 
 ### Added
