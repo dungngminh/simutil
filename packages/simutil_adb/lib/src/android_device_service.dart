@@ -238,8 +238,9 @@ class AndroidDeviceService implements DeviceService {
   ///
   /// The emulator runs in its own process group (Ctrl+C on the caller does
   /// not stop it) and outlives the caller, so it does not go through
-  /// [CommandExec], which waits for exit. If it exits within the launch
-  /// grace period (5 s), or cannot be started at all, throws an
+  /// [CommandExec], which waits for exit. On Windows it gets a hidden
+  /// console of its own (see [emulatorStartMode]). If it exits within the
+  /// launch grace period (5 s), or cannot be started at all, throws an
   /// [EmulatorLaunchException] with its error output.
   ///
   /// Adds [hostGpuArgs] when the launch is headless or on macOS, unless the
@@ -268,7 +269,7 @@ class AndroidDeviceService implements DeviceService {
       process = await _startProcess(
         emulatorPath,
         launchArgs,
-        mode: ProcessStartMode.detachedWithStdio,
+        mode: emulatorStartMode(isWindows: _isWindows),
       );
     } on ProcessException catch (e) {
       throw EmulatorLaunchException(
@@ -305,6 +306,17 @@ class AndroidDeviceService implements DeviceService {
       throw EmulatorLaunchException(deviceId, launchError(output.toString()));
     }
   }
+
+  /// How [launchDevice] starts the emulator. Detached elsewhere, so it is
+  /// not in the caller's process group. On Windows, Dart starts a detached
+  /// process without any console, and the emulator's `netsimd.exe` (a
+  /// console program) then opens a visible console window of its own. An
+  /// attached start there gives the emulator a hidden console
+  /// (`CREATE_NO_WINDOW`) that netsimd shares; Windows does not end a
+  /// child when its parent exits, so the emulator still outlives the
+  /// caller.
+  static ProcessStartMode emulatorStartMode({required bool isWindows}) =>
+      isWindows ? ProcessStartMode.normal : ProcessStartMode.detachedWithStdio;
 
   /// The error to show for an emulator that exited at launch: its `FATAL` /
   /// `ERROR` lines without the level prefix, else the last lines it printed.

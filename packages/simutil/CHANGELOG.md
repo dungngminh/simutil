@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows, starting an Android emulator no longer opens an extra console window for its network service (netsimd).
+
 ## [1.3.1] - 2026-12-18
 
 ### Fixed
