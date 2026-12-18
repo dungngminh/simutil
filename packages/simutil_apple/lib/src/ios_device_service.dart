@@ -74,12 +74,19 @@ class IOSDeviceService implements DeviceService {
         timeout: _listTimeout,
         priority: CommandPriority.background,
       );
-      if (!result.success) return [];
+      if (!result.success) {
+        if (_toolMissing(result)) return [];
+        throw _listFailure('simctl list', result);
+      }
 
       return parseSimulators(result.stdout);
-    } catch (e, st) {
-      log('IOSDeviceService._listSimulators error: $e\n$st');
+    } on ProcessException catch (e) {
+      log('IOSDeviceService._listSimulators: xcrun not runnable: $e');
       return [];
+    } on DeviceListException {
+      rethrow;
+    } catch (e) {
+      throw DeviceListException('simctl list failed: $e');
     }
   }
 
@@ -370,15 +377,22 @@ class IOSDeviceService implements DeviceService {
         priority: CommandPriority.background,
       );
 
-      if (!devicectl.success) return [];
+      if (!devicectl.success) {
+        if (_toolMissing(devicectl)) return [];
+        throw _listFailure('devicectl list devices', devicectl);
+      }
 
       final json =
           jsonDecode(await outputFile.readAsString()) as Map<String, dynamic>;
 
       return parsePhysicalDevices(json);
-    } catch (e, st) {
-      log('IOSDeviceService._listDevicectlDevices error: $e\n$st');
+    } on ProcessException catch (e) {
+      log('IOSDeviceService._listDevicectlDevices: xcrun not runnable: $e');
       return [];
+    } on DeviceListException {
+      rethrow;
+    } catch (e) {
+      throw DeviceListException('devicectl list devices failed: $e');
     } finally {
       // Cleanup failing must not replace the result.
       try {
@@ -466,4 +480,23 @@ class IOSDeviceService implements DeviceService {
     }
     return null;
   }
+}
+
+/// Whether `xcrun` failed because the tool is not installed (Command Line
+/// Tools without Xcode, no developer tools at all, or `xcode-select`
+/// pointing at a removed Xcode): no devices then, not a failed listing.
+bool _toolMissing(CommandResult result) =>
+    result.stderr.contains('unable to find utility') ||
+    // "invalid active developer path" and "active developer path (…) does
+    // not exist".
+    result.stderr.contains('active developer path');
+
+/// A [DeviceListException] for [command] exiting with [result]'s code,
+/// carrying its stderr.
+DeviceListException _listFailure(String command, CommandResult result) {
+  final stderr = result.stderr.trim();
+  return DeviceListException(
+    '$command exited with ${result.exitCode}'
+    '${stderr.isEmpty ? '' : ': $stderr'}',
+  );
 }

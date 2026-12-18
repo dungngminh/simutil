@@ -25,6 +25,42 @@ void main() {
     expect(await services.listDevices(android: false), isEmpty);
   });
 
+  test('listDevices reports a list that fails and lists the rest', () async {
+    final warnings = StringBuffer();
+    final ios = FakeDeviceService(
+      listError: const DeviceListException('simctl list exited with 1'),
+    );
+    services = CliDeviceServices(
+      services: {DeviceOs.android: android, DeviceOs.ios: ios},
+      warnings: warnings,
+    );
+
+    expect(await services.listDevices(), [emulator, phone]);
+    if (Platform.isMacOS) {
+      expect(
+        warnings.toString(),
+        'Warning: could not list devices: simctl list exited with 1\n'
+        'Warning: could not list devices: simctl list exited with 1\n',
+      );
+    }
+  });
+
+  test('listDevices warns about a failed list on every platform', () async {
+    final warnings = StringBuffer();
+    android.listError = const DeviceListException('adb devices exited with 1');
+    services = CliDeviceServices(
+      services: {DeviceOs.android: android},
+      warnings: warnings,
+    );
+
+    expect(await services.listDevices(), isEmpty);
+    expect(
+      warnings.toString(),
+      'Warning: could not list devices: adb devices exited with 1\n'
+      'Warning: could not list devices: adb devices exited with 1\n',
+    );
+  });
+
   test('launchDevice routes to the device OS service with flags', () async {
     await services.launchDevice(emulator, cold: true, noAudio: true);
     final launch = android.launched.single;
