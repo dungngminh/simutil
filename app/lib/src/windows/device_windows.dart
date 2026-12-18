@@ -27,8 +27,9 @@ class DeviceWindows {
   /// the main window's grid and closes the window.
   Future<void> Function()? backToMain;
 
-  /// Set in a device window: stops its stream and closes the window.
-  Future<void> Function()? closeWindow;
+  /// Set in a device window: runs [handOver] there (saves the stream,
+  /// sends the action with the changed settings, closes the window).
+  Future<void> Function(DeviceWindowAction action)? handOverHere;
 
   final _moves = StreamController<DeviceMove>.broadcast();
 
@@ -120,22 +121,17 @@ class DeviceWindows {
     });
   }
 
-  /// In a device window: has the main window run [action] on [device]
-  /// (with this window's [settings] for it), then closes this window. The
-  /// action ends or replaces the stream, and some sessions (an iOS
-  /// simulator's) do not end by themselves when the device stops, so the
-  /// window would stay on the last frame.
-  Future<void> handOver(
-    Device device,
-    DeviceWindowAction action, {
-    Object? settings,
-  }) async {
-    await sendAction(device, action, settings: settings);
-    await closeWindow?.call();
+  /// In a device window: has the main window run [action] on [device],
+  /// then closes this window. The action ends or replaces the stream, and
+  /// some sessions (an iOS simulator's) do not end by themselves when the
+  /// device stops, so the window would stay on the last frame.
+  Future<void> handOver(Device device, DeviceWindowAction action) async {
+    if (handOverHere case final run?) return run(action);
+    await sendAction(device, action);
   }
 
   /// In a device window: has the main window run [action] on [device],
-  /// with this window's [settings] for it.
+  /// with the device [settings] changed in this window (a map of fields).
   static Future<void> sendAction(
     Device device,
     DeviceWindowAction action, {

@@ -256,6 +256,7 @@ Future<void> showDeviceContextMenu(BuildContext context, Device device) async {
               .read<DevicesCubit>()
               .refresh(silent: true)
               .catchError((Object _) {})
+              .timeout(_menuBudget, onTimeout: () {})
         : Future<void>.value(),
   ).wait;
   if (!context.mounted) return;

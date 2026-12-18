@@ -101,7 +101,6 @@ class DeviceCommands {
       return getIt<DeviceWindows>().handOver(
         device,
         DeviceWindowAction.restart,
-        settings: settings.toJson(),
       );
     }
     final reopenInWindow = _reopenInWindow;

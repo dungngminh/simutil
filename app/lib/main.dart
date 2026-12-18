@@ -61,20 +61,53 @@ Future<void> main(List<String> args) async {
     streams.onDevices(state.all);
     SimCamera.onDevices(state.all);
   });
-  // Devices to stream in their own window again once booted, by name (an
-  // emulator's id changes on boot): after an action a window handed over.
-  final reopenInWindow = <String>{};
+  // Devices to stream in their own window again once booted, after an
+  // action a window handed over; the value marks the request, so an older
+  // one's expiry leaves a newer one alone.
+  final reopenInWindow = <String, Object>{};
+  // Window actions and reopening windows still running: the window that
+  // handed them over is gone, so with the main window hidden there may be
+  // no window left, yet SimUtil must not quit before they are done.
+  var holds = 0;
+  var keptRunning = false;
+  bool working() => holds > 0 || reopenInWindow.isNotEmpty;
+  late final _QuitOnClose quitOnClose;
+  Future<void> settled() async {
+    if (working() != keptRunning) {
+      keptRunning = working();
+      // macOS quits when the last visible window closes.
+      await _keepRunning(keptRunning);
+    }
+    // Quit now if nothing is left and the main window is hidden.
+    if (!keptRunning) await quitOnClose.onWindowsChanged();
+  }
+
+  Future<void> hold(Future<void> Function() work) async {
+    holds++;
+    await settled();
+    try {
+      await work();
+    } finally {
+      holds--;
+      await settled();
+    }
+  }
+
   void reopenBooted(Iterable<Device> all) {
     if (reopenInWindow.isEmpty) return;
     for (final device in all) {
       if (StreamsCubit.canStream(device) &&
-          reopenInWindow.remove(device.name)) {
-        unawaited(getIt<DeviceWindows>().open(device));
+          reopenInWindow.remove(_reopenKey(device)) != null) {
+        unawaited(hold(() => getIt<DeviceWindows>().open(device)));
       }
     }
   }
 
   devices.state.subscribe((state) => reopenBooted(state.all));
+  // Closing the window quits, after streams and recordings are released;
+  // while device windows are open, or work they handed over still runs, it
+  // only hides.
+  quitOnClose = _QuitOnClose(quitApp, getIt<DeviceWindows>(), working: working);
   // A device window sends its device back to the grid, and hands over
   // actions that end its stream (it closes itself after handing over).
   await getIt<DeviceWindows>().listen(
@@ -83,27 +116,28 @@ Future<void> main(List<String> args) async {
       await windowManager.focus();
       await streams.open(device, here: true);
     },
-    onAction: (device, action, settings) => _runWindowAction(
-      device,
-      action,
-      settings,
-      reopenInWindow: (device) {
-        reopenInWindow.add(device.name);
-        // The action may return once the device lists as booted, and then
-        // no further change comes to reopen it.
-        reopenBooted(devices.stateValue.all);
-        // One that does not come back (a failed boot) must not pop up in a
-        // window when it boots some other time.
-        Timer(
-          const Duration(minutes: 3),
-          () => reopenInWindow.remove(device.name),
-        );
-      },
+    onAction: (device, action, settings) => hold(
+      () => _runWindowAction(
+        device,
+        action,
+        settings,
+        reopenInWindow: (device) {
+          final key = _reopenKey(device);
+          final request = reopenInWindow[key] = Object();
+          // The action may return once the device lists as booted, and
+          // then no further change comes to reopen it.
+          reopenBooted(devices.stateValue.all);
+          // One that does not come back (a failed boot) must not pop up
+          // in a window when it boots some other time.
+          Timer(const Duration(minutes: 3), () {
+            if (reopenInWindow[key] != request) return;
+            reopenInWindow.remove(key);
+            unawaited(settled());
+          });
+        },
+      ),
     ),
   );
-  // Closing the window quits, after streams and recordings are released;
-  // while device windows are open it only hides.
-  final quitOnClose = _QuitOnClose(quitApp, getIt<DeviceWindows>());
   windowManager.addListener(quitOnClose);
   onWindowsChanged.listen((_) => quitOnClose.onWindowsChanged());
   await windowManager.setPreventClose(true);
@@ -171,8 +205,26 @@ Future<void> main(List<String> args) async {
   runApp(const SimutilApp());
 }
 
+/// How a reopen request finds its device again: an iOS simulator by its
+/// UDID, an Android emulator by its AVD name (its id changes on boot).
+String _reopenKey(Device device) =>
+    device.os == DeviceOs.android && device.type.isSimulator
+    ? 'avd:${device.name}'
+    : device.id;
+
 /// Matches `quitChannel` in `macos/Runner/AppDelegate.swift`.
 const _quitChannel = MethodChannel('simutil/quit');
+
+/// Tells macOS not to quit when the last visible window closes, while
+/// [on]; [_QuitOnClose] quits then instead.
+Future<void> _keepRunning(bool on) async {
+  if (!Platform.isMacOS) return;
+  try {
+    await _quitChannel.invokeMethod<void>('keepRunning', on);
+  } on MissingPluginException {
+    // An older native side: nothing to tell.
+  }
+}
 
 /// Runs [action], handed over by [device]'s own window, here: the window
 /// closes once it has handed it over. Devices that come back are
@@ -185,9 +237,13 @@ Future<void> _runWindowAction(
 }) async {
   final devices = getIt<DevicesCubit>();
   final deviceSettings = getIt<DeviceSettingsCubit>();
-  // The window cannot save its own changes (e.g. a new camera source).
-  if (settings != null) {
-    deviceSettings.update(device, (_) => DeviceSettings.fromJson(settings));
+  // The window cannot save its own changes (e.g. a new camera source); it
+  // sends the fields it changed.
+  if (settings case final Map<String, Object?> changed) {
+    deviceSettings.update(
+      device,
+      (current) => DeviceSettings.fromJson({...current.toJson(), ...changed}),
+    );
   }
   try {
     switch (action) {
@@ -221,10 +277,13 @@ Future<void> _runWindowAction(
 /// [windows] are open and quits once the last of them closes. The Dock icon
 /// or a device window's "Back to the main window" shows it again.
 class _QuitOnClose with WindowListener {
-  _QuitOnClose(this.quit, this.windows);
+  _QuitOnClose(this.quit, this.windows, {required this.working});
 
   final Future<void> Function() quit;
   final DeviceWindows windows;
+
+  /// Whether an action a device window handed over still runs.
+  final bool Function() working;
   var _quitting = false;
 
   /// Hidden by a close click (not minimized); shown again once focused.
@@ -248,7 +307,9 @@ class _QuitOnClose with WindowListener {
 
   /// A device window opened or closed.
   Future<void> onWindowsChanged() async {
-    if (_quitting || !_hidden || await windows.hasAny()) return;
+    if (_quitting || !_hidden || working() || await windows.hasAny()) {
+      return;
+    }
     if (await windowManager.isVisible()) return;
     _quitting = true;
     await quit();

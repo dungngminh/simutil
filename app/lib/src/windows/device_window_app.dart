@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:bloc_signals_flutter/bloc_signals_flutter.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:simutil_app/src/app.dart';
 import 'package:simutil_app/src/devices/device_form_factor.dart';
 import 'package:simutil_app/src/di.dart';
+import 'package:simutil_app/src/settings/device_settings_cubit.dart';
 import 'package:simutil_app/src/stream/streams_cubit.dart';
 import 'package:simutil_app/src/stream/streams_state.dart';
 import 'package:simutil_app/src/ui/design/design.dart';
@@ -50,14 +52,40 @@ Future<void> runDeviceWindow(WindowController window, Device device) async {
 
   // Quitting asked while the window was still starting: open nothing.
   if (stopped != null) return;
+  final streams = getIt<StreamsCubit>();
+  final settings = getIt<DeviceSettingsCubit>();
+  // This window cannot save settings; it hands its changes to the main
+  // window, and only those, so it does not undo newer ones made there.
+  final loaded = settings.of(device).toJson();
+  var handingOver = false;
+  Future<void> handOver(DeviceWindowAction action) async {
+    if (closing || handingOver) return;
+    handingOver = true;
+    try {
+      // Saves a recording before the device stops.
+      await streams.closeStream(device.id);
+      final now = settings.of(device).toJson();
+      final changed = {
+        for (final MapEntry(:key, :value) in now.entries)
+          if (jsonEncode(value) != jsonEncode(loaded[key])) key: value,
+      };
+      await DeviceWindows.sendAction(
+        device,
+        action,
+        settings: changed.isEmpty ? null : changed,
+      );
+    } finally {
+      await close();
+    }
+  }
+
   getIt<DeviceWindows>()
     ..inWindow = true
-    ..closeWindow = close
+    ..handOverHere = handOver
     ..backToMain = () => close(back: true);
-  final streams = getIt<StreamsCubit>();
   unawaited(streams.open(device)); // adds the tile synchronously
   streams.state.subscribe((state) {
-    if (state.entries.isEmpty) unawaited(close());
+    if (state.entries.isEmpty && !handingOver) unawaited(close());
   });
 
   final phone = switch (DeviceFormFactor.of(device)) {
