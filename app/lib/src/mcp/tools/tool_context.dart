@@ -83,10 +83,9 @@ class ToolContext {
       await streams.closeStream(device.id);
     }
     if (!streams.stateValue.isOpen(device.id)) {
-      await streams.open(device);
-      // [StreamsCubit.open] showed its window instead: that window runs its
-      // own engine and session, which this one cannot reach.
-      if (!streams.stateValue.isOpen(device.id)) {
+      // False: [StreamsCubit.open] showed its window instead, which runs its
+      // own engine and session that this one cannot reach.
+      if (!await streams.open(device)) {
         throw StateError(
           '${device.name} is streaming in its own window; move it back to '
           'the main window to control it from here',
@@ -94,8 +93,19 @@ class ToolContext {
       }
     }
     // Opened by someone else (a click, a headless start, another call) and
-    // still waiting for its session.
-    await streams.opened(device.id);
+    // maybe still waiting for its session (a physical iPhone waits for the
+    // Camera permission).
+    await streams
+        .opened(device.id)
+        .timeout(
+          const Duration(seconds: 30),
+          onTimeout: () => throw StateError(
+            '${device.name} is still connecting; try again in a moment',
+          ),
+        );
+    if (!streams.stateValue.isOpen(device.id)) {
+      throw StateError('${device.name}\'s stream was closed while it opened');
+    }
     final session = streams.sessionFor(device.id);
     if (session == null) {
       final status = _status(device.id);

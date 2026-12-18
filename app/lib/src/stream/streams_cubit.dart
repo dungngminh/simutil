@@ -75,19 +75,30 @@ class StreamsCubit extends CubitSignal<StreamsState> {
   /// Per device, the [open] still waiting for its start to run.
   final _opening = <String, Future<void>>{};
 
-  /// Completes once [deviceId]'s pending start ran (or was skipped): its
-  /// tile shows from [open] on, its session only after that.
-  Future<void> opened(String deviceId) => _opening[deviceId] ?? Future.value();
+  /// Completes once [deviceId] has no start pending (each ran or was
+  /// skipped): its tile shows from [open] on, its session only after that.
+  /// Also waits for a start that replaced the one pending when called.
+  Future<void> opened(String deviceId) async {
+    for (
+      var pending = _opening[deviceId];
+      pending != null;
+      pending = _opening[deviceId]
+    ) {
+      await pending;
+    }
+  }
 
   /// Adds [device]'s tile as connecting and queues its session start;
   /// completes once that start ran (or was skipped). Opening a device that
   /// is already open does nothing. [here] skips [openElsewhere].
-  Future<void> open(Device device, {bool here = false}) async {
-    if (stateValue.isOpen(device.id)) return;
+  ///
+  /// Returns false when [openElsewhere] took [device] to another window.
+  Future<bool> open(Device device, {bool here = false}) async {
+    if (stateValue.isOpen(device.id)) return true;
     // No hook: the tile is added synchronously, before the first await.
     if (openElsewhere case final elsewhere? when !here) {
-      if (await elsewhere(device) || isClosed) return;
-      if (stateValue.isOpen(device.id)) return;
+      if (await elsewhere(device)) return false;
+      if (isClosed || stateValue.isOpen(device.id)) return true;
     }
     _setEntries([
       ...stateValue.entries,
@@ -100,6 +111,7 @@ class StreamsCubit extends CubitSignal<StreamsState> {
     unawaited(_drain());
     await done.future;
     if (_opening[device.id] == done.future) _opening.remove(device.id);
+    return true;
   }
 
   Future<void> _drain() async {

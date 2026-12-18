@@ -138,4 +138,53 @@ void main() {
       ),
     );
   });
+
+  test('says so when the stream was closed while it opened', () async {
+    final gate = Completer<void>();
+    final streams = StreamsCubit((d) async {
+      await gate.future;
+      return _Session(d.id);
+    });
+    final c = context(streams);
+
+    final live = c.live(_device);
+    await Future<void>.delayed(Duration.zero);
+    await streams.closeStream(_device.id);
+    gate.complete();
+
+    await expectLater(
+      live,
+      throwsA(
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          contains('was closed'),
+        ),
+      ),
+    );
+  });
+
+  test('waits for a start that replaced the pending one', () async {
+    final gates = [Completer<void>(), Completer<void>()];
+    var starts = 0;
+    final streams = StreamsCubit((d) async {
+      await gates[starts++].future;
+      return _Session(d.id);
+    });
+    final c = context(streams);
+    unawaited(streams.open(_device));
+    await Future<void>.delayed(Duration.zero);
+
+    var done = false;
+    final live = c.live(_device)..whenComplete(() => done = true);
+    // The user closes the connecting tile and opens it again.
+    await streams.closeStream(_device.id);
+    unawaited(streams.open(_device));
+    gates.first.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(done, isFalse);
+
+    gates.last.complete();
+    expect((await live).status, isA<SessionLive>());
+  });
 }
