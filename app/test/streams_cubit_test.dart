@@ -95,6 +95,14 @@ class _RecordingSession extends _FakeSession {
 }
 
 void main() {
+  test('uses an installed scrcpy only from the 4.0 protocol on', () {
+    expect(scrcpySpeaksProtocol('1.25'), isFalse); // Ubuntu 24.04
+    expect(scrcpySpeaksProtocol('3.3.4'), isFalse);
+    expect(scrcpySpeaksProtocol('4.0'), isTrue);
+    expect(scrcpySpeaksProtocol('5.1'), isTrue); // Homebrew
+    expect(scrcpySpeaksProtocol(''), isFalse);
+  });
+
   Device sim(DeviceState state) => Device.ios(
     id: 'UDID',
     name: 'iPhone',

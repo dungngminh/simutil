@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:bloc_signals/bloc_signals.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:simutil_adb/simutil_adb.dart';
 import 'package:simutil_core/simutil_core.dart';
@@ -394,11 +395,24 @@ Future<EmulatorEndpoint?> _emulatorEndpoint(String serial) async {
 /// Version of `assets/scrcpy-server` (Genymobile/scrcpy release, Apache-2.0).
 const _bundledScrcpyVersion = '4.0';
 
-/// An installed scrcpy (or `SCRCPY_SERVER_PATH`) wins; otherwise the server
-/// shipped in the app, so streaming works without installing scrcpy.
+/// Whether a scrcpy server of [version] speaks the video protocol
+/// [ScrcpySession] parses: session packets came with 4.0, older servers
+/// send the frame size instead. Distributions still ship 1.x (Ubuntu 22.04
+/// and 24.04) and 3.x, which would break every Android stream.
+@visibleForTesting
+bool scrcpySpeaksProtocol(String version) {
+  final major = int.tryParse(version.split('.').first);
+  return major != null && major >= 4;
+}
+
+/// An installed scrcpy (or `SCRCPY_SERVER_PATH`) that speaks the protocol
+/// [ScrcpySession] uses wins; otherwise the server shipped in the app, so
+/// streaming works without installing scrcpy.
 Future<ScrcpyInstall> _locateScrcpy(CommandExec exec) async {
   final installed = await ScrcpyInstall.locate(exec);
-  if (installed != null) return installed;
+  if (installed != null && scrcpySpeaksProtocol(installed.version)) {
+    return installed;
+  }
 
   // adb pushes from a file path. Each process copies the asset into its own
   // fresh temp dir (owner-only on macOS / Linux), so it never trusts or

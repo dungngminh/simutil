@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Android streams work when an older scrcpy (before 4.0, as many Linux
+  distributions ship) is installed: SimUtil then uses its own scrcpy
+  server instead.
+
 ## [0.8.0] - 2026-12-18
 
 ### Added
