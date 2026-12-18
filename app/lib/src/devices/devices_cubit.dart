@@ -13,6 +13,16 @@ abstract interface class SlimControl {
   Future<void> setSlim(String udid, {required bool slim});
 }
 
+/// A command was refused because the device is starting, stopping or
+/// otherwise mid-command (see [DevicesCubit.isBusy]).
+class DeviceBusyError extends StateError {
+  DeviceBusyError(Device device)
+    : super(
+        '${device.name} is busy starting or stopping; '
+        'try again once it is done',
+      );
+}
+
 /// How a [DeviceNotice] reads: [busy] stays up (with a spinner) until the
 /// next notice for the same device replaces it.
 enum DeviceNoticeKind { info, busy, success, error }
@@ -335,14 +345,15 @@ class DevicesCubit extends CubitSignal<DevicesState> {
   /// Turns slim mode on or off; reboots the simulator when it is running.
   /// Turns slim on or off for an iOS simulator, rebooting it when booted.
   /// Streams are not touched: go through `SlimModeCubit` to keep them.
-  Future<void> setSlim(Device device, {required bool on}) async {
+  ///
+  /// Returns false, changing nothing, when [device] is busy.
+  Future<bool> setSlim(Device device, {required bool on}) async {
     final slim = _slim;
     if (slim == null || device.os != DeviceOs.ios || device.type.isPhysical) {
-      return;
+      return true;
     }
-    if (stateValue.slimmed.contains(device.id) == on || isBusy(device)) {
-      return;
-    }
+    if (stateValue.slimmed.contains(device.id) == on) return true;
+    if (isBusy(device)) return false;
     _setBusy(device, true, '${on ? 'Slimming' : 'Restoring'} ${device.name}…');
     try {
       await slim.setSlim(device.id, slim: on);
@@ -350,6 +361,7 @@ class DevicesCubit extends CubitSignal<DevicesState> {
       _setMessage('Slim failed for ${device.name}: $e');
     }
     await _settle(device);
+    return true;
   }
 
   Future<void> _settle(Device device) async {

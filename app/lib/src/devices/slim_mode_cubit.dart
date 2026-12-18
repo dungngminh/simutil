@@ -57,7 +57,8 @@ class SlimModeCubit extends CubitSignal<SlimModeState> {
 
   /// Slims or restores one simulator, keeping its stream. A call while the
   /// same change runs waits for it (an agent's `set_slim`, a scenario's
-  /// slim step); one for the opposite state returns at once.
+  /// slim step); one for the opposite state returns at once. Throws a
+  /// [DeviceBusyError], changing nothing, while the device is busy.
   Future<void> setSlim(Device device, {required bool on}) async {
     if (device.os != DeviceOs.ios || device.type.isPhysical) return;
     if (_changing[device.id] case final running?) {
@@ -65,6 +66,7 @@ class SlimModeCubit extends CubitSignal<SlimModeState> {
       return;
     }
     if (_devices.stateValue.slimmed.contains(device.id) == on) return;
+    if (_devices.isBusy(device)) throw DeviceBusyError(device);
     final done = _apply(device, on: on);
     _changing[device.id] = (on: on, done: done);
     try {
@@ -77,12 +79,16 @@ class SlimModeCubit extends CubitSignal<SlimModeState> {
   Future<void> _apply(Device device, {required bool on}) async {
     final reopen = _streams.stateValue.isOpen(device.id);
     if (reopen) await _streams.closeStream(device.id);
-    await _devices.setSlim(device, on: on);
-    if (!reopen) return;
-    // After the reboot, so the old boot is not reopened.
-    _streams
-      ..openWhenBooted(device)
-      ..onDevices(_devices.stateValue.all);
+    // Busy since (a click while the stream closed): nothing changed, but
+    // the stream comes back.
+    final applied = await _devices.setSlim(device, on: on);
+    if (reopen) {
+      // After the reboot, so the old boot is not reopened.
+      _streams
+        ..openWhenBooted(device)
+        ..onDevices(_devices.stateValue.all);
+    }
+    if (!applied) throw DeviceBusyError(device);
   }
 
   /// Switches the mode and moves every streamed simulator to it, one
@@ -97,7 +103,11 @@ class SlimModeCubit extends CubitSignal<SlimModeState> {
             entry.device,
       ];
       for (final device in simulators) {
-        await setSlim(device, on: enabled);
+        try {
+          await setSlim(device, on: enabled);
+        } on DeviceBusyError {
+          // Busy with a start or stop: the others still switch.
+        }
       }
     } finally {
       if (!isClosed) emit(SlimModeState(enabled: enabled));

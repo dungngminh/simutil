@@ -324,7 +324,9 @@ List<native.MenuItem> _deviceItems(BuildContext context, Device device) {
     if (device.os == DeviceOs.ios && !device.type.isPhysical)
       menuItem(
         slim ? 'Restore services (reboots)' : 'Slim (reboots)',
-        () => slimMode.setSlim(device, on: !slim),
+        () => slimMode
+            .setSlim(device, on: !slim)
+            .catchError((Object e) => devices.notify('$e', error: true)),
       ),
     if (device.os == DeviceOs.android &&
         device.type.isPhysical &&
