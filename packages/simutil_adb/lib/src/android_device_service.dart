@@ -63,6 +63,10 @@ class AndroidDeviceService implements DeviceService {
   bool _pathExists(String path) =>
       _fileExists?.call(path) ?? File(path).existsSync();
 
+  /// [_pathExists] for directories: `File.existsSync` is false for them.
+  bool _dirExists(String path) =>
+      _fileExists?.call(path) ?? Directory(path).existsSync();
+
   bool get _hasAdb => adbPath == 'adb' || _pathExists(adbPath);
 
   bool get _hasSdkEmulator => _pathExists(emulatorPath);
@@ -84,12 +88,12 @@ class AndroidDeviceService implements DeviceService {
     final home = _env['HOME'] ?? '';
     if (Platform.isLinux) return '$home/Android/Sdk';
     final studioSdk = '$home/Library/Android/sdk';
-    if (!_isMacOS || _pathExists(studioSdk)) return studioSdk;
+    if (!_isMacOS || _dirExists(studioSdk)) return studioSdk;
     const brewSdks = [
       '/opt/homebrew/share/android-commandlinetools',
       '/usr/local/share/android-commandlinetools',
     ];
-    return brewSdks.firstWhere(_pathExists, orElse: () => studioSdk);
+    return brewSdks.firstWhere(_dirExists, orElse: () => studioSdk);
   }
 
   /// Path to `adb`: SDK `platform-tools`, then Homebrew / winget installs,
