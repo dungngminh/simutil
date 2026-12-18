@@ -28,9 +28,9 @@ final _keys = <LogicalKeyboardKey, (int, String, String)>{
 
 /// Forwards a host key press to [session]: special keys as key codes,
 /// anything printable as text, and the select all / copy / paste shortcuts
-/// (Cmd+A / C / V, Ctrl on Windows and Linux) as the device's own. Returns
-/// false for keys left to the app (other shortcuts, key-ups, modifiers
-/// alone).
+/// (Cmd+A / C / V, Ctrl on Windows and Linux) as the device's own. Option
+/// and AltGr characters are typed. Returns false for keys left to the app
+/// (other shortcuts, key-ups, modifiers alone).
 bool sendKeyToDevice(DeviceSession session, KeyEvent event) {
   if (event is KeyUpEvent) return false;
   final keyboard = HardwareKeyboard.instance;
@@ -46,14 +46,31 @@ bool sendKeyToDevice(DeviceSession session, KeyEvent event) {
     );
     return true;
   }
-  if (keyboard.isMetaPressed ||
-      keyboard.isControlPressed ||
-      keyboard.isAltPressed) {
+  // Option (macOS) and AltGr (Windows reports Ctrl+Alt) type characters
+  // such as @ [ ] { } | ~ on many layouts: send what they type, but leave
+  // special keys with a modifier to the app. A plain Alt on Windows and
+  // Linux is a shortcut (Linux reports AltGr as a key of its own).
+  final alt = keyboard.isAltPressed;
+  final control = keyboard.isControlPressed;
+  final altTypes =
+      alt &&
+      switch (defaultTargetPlatform) {
+        TargetPlatform.macOS => true,
+        TargetPlatform.windows => control,
+        _ => false,
+      };
+  if (keyboard.isMetaPressed || ((alt || control) && !altTypes)) {
     return false;
   }
-  final special = _keys[event.logicalKey];
+  final special = altTypes ? null : _keys[event.logicalKey];
   final text = special == null ? _printable(event.character) : null;
   if (special == null && text == null) return false;
+  // The emulator's gRPC input and the iOS simulator type ASCII only: leave
+  // other characters (€ with Option…) to the app instead of dropping them.
+  final asciiOnly = session is EmulatorGrpcSession || session is IosSimSession;
+  if (asciiOnly && text != null && text.codeUnits.any((c) => c >= 0x80)) {
+    return false;
+  }
   switch (session) {
     case final ScrcpySession s:
       special != null ? s.pressKey(special.$1) : s.typeText(text!);

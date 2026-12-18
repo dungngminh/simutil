@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A right or middle click on a stream no longer taps the device, and taps
+  on the iPhone's Dynamic Island reach the simulator.
+- Characters typed with Option (macOS) or AltGr (Windows), such as `@` on
+  a German keyboard, reach the device.
 - An Android device's stream on macOS (over USB or Wi-Fi) recovers after
   a decoding error (for example after the Mac wakes from sleep) instead of
   freezing until the phone sends a full frame on its own.
