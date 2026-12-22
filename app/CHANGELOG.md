@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- "Convert & install" for a device-only iOS build installs on the device
+  the app was dropped on, even if the device list changed in the meantime.
+- Installing a dropped app shows whether it worked even when its stream
+  tile is closed while it installs.
+
 ## [0.8.0] - 2026-12-18
 
 ### Added

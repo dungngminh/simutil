@@ -69,14 +69,7 @@ Toast showSimuToast(
   double height,
   Widget Function(VoidCallback close) card, {
   Duration? hideAfter,
-}) {
-  final toasts = ToastProvider.of(context);
-  late final Toast toast;
-  toast = Toast(height: height, builder: (_) => card(() => toasts.hide(toast)));
-  toasts.show(toast);
-  if (hideAfter != null) Timer(hideAfter, () => toasts.hide(toast));
-  return toast;
-}
+}) => Notices.of(context).toast(height, card, hideAfter: hideAfter);
 
 /// How a [showNotice] toast reads.
 enum NoticeTone { info, success, error }
@@ -90,41 +83,81 @@ VoidCallback showNotice(
   String? subtitle,
   NoticeTone tone = NoticeTone.info,
   bool busy = false,
-}) {
-  final t = SimuTokens.of(context);
-  final (icon, color) = switch (tone) {
-    NoticeTone.info => (LucideIcons.info, t.accent),
-    NoticeTone.success => (LucideIcons.circleCheck, t.success),
-    NoticeTone.error => (LucideIcons.circleAlert, t.danger),
-  };
-  final titleLines = _lines(title, SimuToast.titleStyle(t), 2);
-  final subtitleLines = subtitle == null
-      ? 1
-      : _lines(subtitle, SimuToast.subtitleStyle(t), 4);
-  // Each extra line adds one 16 px line, so heights stay on the 4 px grid.
-  final height =
-      (subtitle == null ? 52.0 : 60.0) +
-      (titleLines + subtitleLines - 2) * SimuToast.lineHeight;
-  final toast = showSimuToast(
-    context,
-    height,
-    (close) => SimuToast(
+}) => Notices.of(
+  context,
+).notice(title, subtitle: subtitle, tone: tone, busy: busy);
+
+/// The toast host and theme looked up once from a context: keeps showing
+/// toasts after that context is gone, e.g. the result of an install whose
+/// stream tile closed while it ran.
+class Notices {
+  /// Looks up the host above [context]; call while [context] is mounted.
+  Notices.of(BuildContext context)
+    : _toasts = ToastProvider.of(context),
+      _t = SimuTokens.of(context);
+
+  final ToastProvider _toasts;
+  final SimuTokens _t;
+
+  /// The theme at lookup time, for cards built with [toast].
+  SimuTokens get tokens => _t;
+
+  /// See [showSimuToast].
+  Toast toast(
+    double height,
+    Widget Function(VoidCallback close) card, {
+    Duration? hideAfter,
+  }) {
+    late final Toast toast;
+    toast = Toast(
       height: height,
-      icon: icon,
-      tone: color,
-      busy: busy,
-      title: title,
-      titleLines: titleLines,
-      subtitle: subtitle,
-      subtitleLines: subtitleLines,
-      onClose: close,
-    ),
-    hideAfter: busy
-        ? null
-        : Duration(seconds: tone == NoticeTone.error ? 8 : 4),
-  );
-  final toasts = ToastProvider.of(context);
-  return () => toasts.hide(toast);
+      builder: (_) => card(() => _toasts.hide(toast)),
+    );
+    _toasts.show(toast);
+    if (hideAfter != null) Timer(hideAfter, () => _toasts.hide(toast));
+    return toast;
+  }
+
+  /// See [showNotice].
+  VoidCallback notice(
+    String title, {
+    String? subtitle,
+    NoticeTone tone = NoticeTone.info,
+    bool busy = false,
+  }) {
+    final t = _t;
+    final (icon, color) = switch (tone) {
+      NoticeTone.info => (LucideIcons.info, t.accent),
+      NoticeTone.success => (LucideIcons.circleCheck, t.success),
+      NoticeTone.error => (LucideIcons.circleAlert, t.danger),
+    };
+    final titleLines = _lines(title, SimuToast.titleStyle(t), 2);
+    final subtitleLines = subtitle == null
+        ? 1
+        : _lines(subtitle, SimuToast.subtitleStyle(t), 4);
+    // Each extra line adds one 16 px line, so heights stay on the 4 px grid.
+    final height =
+        (subtitle == null ? 52.0 : 60.0) +
+        (titleLines + subtitleLines - 2) * SimuToast.lineHeight;
+    final shown = toast(
+      height,
+      (close) => SimuToast(
+        height: height,
+        icon: icon,
+        tone: color,
+        busy: busy,
+        title: title,
+        titleLines: titleLines,
+        subtitle: subtitle,
+        subtitleLines: subtitleLines,
+        onClose: close,
+      ),
+      hideAfter: busy
+          ? null
+          : Duration(seconds: tone == NoticeTone.error ? 8 : 4),
+    );
+    return () => _toasts.hide(shown);
+  }
 }
 
 /// How many lines (1..[max]) [text] takes in a [showNotice] toast.
