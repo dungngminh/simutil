@@ -11,9 +11,14 @@ import 'package:simutil_app/src/ui/design/design.dart';
 /// Pairing with the six-digit code: phones advertising a pairing endpoint
 /// over mDNS, or a host:port typed by hand.
 class PairingCodeTab extends StatefulWidget {
-  const PairingCodeTab({super.key, required this.onConnected});
+  const PairingCodeTab({super.key, required this.onConnected, this.onBusy});
 
   final ValueChanged<String> onConnected;
+
+  /// Called with true while a pairing or connect runs and with false when
+  /// it failed: the dialog keeps this tab open until then, or its result
+  /// would be lost.
+  final ValueChanged<bool>? onBusy;
 
   @override
   State<PairingCodeTab> createState() => _PairingCodeTabState();
@@ -62,12 +67,14 @@ class _PairingCodeTabState extends State<PairingCodeTab> {
       _busy = 'Pairing with $target…';
       _error = null;
     });
+    widget.onBusy?.call(true);
     final result = await getIt<AdbWirelessPairing>().pairAndConnect(
       target,
       code,
     );
     if (!mounted) return;
     if (result.success) return widget.onConnected(result.message);
+    widget.onBusy?.call(false);
     setState(() {
       _busy = null;
       _error = result.message;

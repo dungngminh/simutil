@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Connect over Wi-Fi: while a device pairs or connects, the dialog stays on
+  that method, so a success is no longer lost by switching to another one.
+
 ## [0.8.0] - 2026-12-18
 
 ### Added
