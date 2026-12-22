@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Clicking "Update & restart" again while an update installs no longer
+  starts a second one, which could leave a broken app behind.
+
 ## [0.8.0] - 2026-12-18
 
 ### Added
