@@ -208,7 +208,8 @@ class _Section extends StatelessWidget {
             ],
           ),
         ),
-        for (final device in devices) DeviceRow(device: device, state: state),
+        for (final device in devices)
+          DeviceRow(key: ValueKey(device.id), device: device, state: state),
       ],
     );
   }

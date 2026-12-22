@@ -15,10 +15,18 @@ class InstallDropTarget extends StatefulWidget {
     super.key,
     required this.device,
     required this.child,
+    @visibleForTesting this.automation,
+    @visibleForTesting this.iosAutomation,
   });
 
   final Device device;
   final Widget child;
+
+  /// Installs dropped packages; the MCP tools' automation when null.
+  final DeviceAutomation? automation;
+
+  /// Converts device-only iOS builds; the registered one when null.
+  final IosAutomation? iosAutomation;
 
   @override
   State<InstallDropTarget> createState() => _InstallDropTargetState();
@@ -68,57 +76,70 @@ class _InstallDropTargetState extends State<InstallDropTarget> {
     );
   }
 
+  /// Installs [paths] on the device they were dropped on. That device and
+  /// the toast host are taken now: the row may show another device by the
+  /// time a conversion is confirmed, or the tile may close mid-install.
   Future<void> _install(List<String> paths) async {
     final device = widget.device;
-    final automation = getIt<ToolContext>().automation;
+    final notices = Notices.of(context);
+    final automation = widget.automation ?? getIt<ToolContext>().automation;
+    final ios = widget.iosAutomation ?? getIt<IosAutomation>();
     for (final raw in paths) {
       // A dropped `.app` bundle is a directory; macOS may add a slash.
       final path = raw.endsWith('/') ? raw.substring(0, raw.length - 1) : raw;
       final name = path.split(RegExp(r'[/\\]')).last;
       if (!_extensions.any(name.toLowerCase().endsWith)) {
-        _notice(
+        notices.notice(
           'Cannot install $name',
-          '${device.name} takes ${_extensions.join(' / ')}',
-          NoticeTone.error,
+          subtitle: '${device.name} takes ${_extensions.join(' / ')}',
+          tone: NoticeTone.error,
         );
         continue;
       }
-      final loading = mounted
-          ? showNotice(
-              context,
-              'Installing $name…',
-              subtitle: device.name,
-              busy: true,
-            )
-          : null;
+      final loading = notices.notice(
+        'Installing $name…',
+        subtitle: device.name,
+        busy: true,
+      );
       try {
         await automation.install(device, path);
-        _notice('Installed $name', device.name, NoticeTone.success);
+        notices.notice(
+          'Installed $name',
+          subtitle: device.name,
+          tone: NoticeTone.success,
+        );
       } on DeviceOnlyBuildException catch (e) {
-        _offerConversion(path, e);
+        _offerConversion(notices, ios, device, path, e);
       } on Object catch (e) {
-        _notice('Install failed', _message(e), NoticeTone.error);
+        notices.notice(
+          'Install failed',
+          subtitle: _message(e),
+          tone: NoticeTone.error,
+        );
       } finally {
-        loading?.call();
+        loading();
       }
     }
   }
 
   /// Asks to convert a device-only build so it runs on the simulator.
-  void _offerConversion(String path, DeviceOnlyBuildException e) {
-    if (!mounted) return;
-    final t = SimuTokens.of(context);
-    showSimuToast(
-      context,
+  static void _offerConversion(
+    Notices notices,
+    IosAutomation ios,
+    Device device,
+    String path,
+    DeviceOnlyBuildException e,
+  ) {
+    notices.toast(
       _offerHeight,
       (close) => SimuToast(
         height: _offerHeight,
         icon: LucideIcons.wandSparkles,
-        tone: t.accent,
+        tone: notices.tokens.accent,
         title: 'Convert for the simulator?',
         subtitle:
             '${e.bundleName} is built for devices. A converted copy runs '
-            'here; keychain, app groups and push may not work.',
+            'on ${device.name}; keychain, app groups and push may not work.',
         subtitleLines: 3,
         onClose: close,
         actions: [
@@ -127,7 +148,7 @@ class _InstallDropTargetState extends State<InstallDropTarget> {
             primary: true,
             onPressed: () {
               close();
-              _convert(path, e.bundleName);
+              _convert(notices, ios, device, path, e.bundleName);
             },
           ),
           SimuButton(label: 'Not now', onPressed: close),
@@ -138,28 +159,34 @@ class _InstallDropTargetState extends State<InstallDropTarget> {
 
   static const _offerHeight = 132.0;
 
-  Future<void> _convert(String path, String name) async {
-    final device = widget.device;
-    final loading = mounted
-        ? showNotice(
-            context,
-            'Converting $name…',
-            subtitle: device.name,
-            busy: true,
-          )
-        : null;
+  static Future<void> _convert(
+    Notices notices,
+    IosAutomation ios,
+    Device device,
+    String path,
+    String name,
+  ) async {
+    final loading = notices.notice(
+      'Converting $name…',
+      subtitle: device.name,
+      busy: true,
+    );
     try {
-      await getIt<IosAutomation>().installForSimulator(device, path);
-      _notice('Installed $name', device.name, NoticeTone.success);
+      await ios.installForSimulator(device, path);
+      notices.notice(
+        'Installed $name',
+        subtitle: device.name,
+        tone: NoticeTone.success,
+      );
     } on Object catch (e) {
-      _notice('Install failed', _message(e), NoticeTone.error);
+      notices.notice(
+        'Install failed',
+        subtitle: _message(e),
+        tone: NoticeTone.error,
+      );
     } finally {
-      loading?.call();
+      loading();
     }
-  }
-
-  void _notice(String title, String subtitle, NoticeTone tone) {
-    if (mounted) showNotice(context, title, subtitle: subtitle, tone: tone);
   }
 
   static String _message(Object e) => switch (e) {
