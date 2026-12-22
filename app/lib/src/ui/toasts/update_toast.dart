@@ -12,6 +12,7 @@ import 'package:zentoast/zentoast.dart';
 /// installed (Homebrew, DMG, Windows installer, AppImage) and relaunches;
 /// other installs get Download, which opens the release page.
 void showUpdateToast(BuildContext context, AppUpdate update) {
+  if (_installing != null) return _alreadyUpdating(context, update);
   const height = 100.0;
   final t = SimuTokens.of(context);
   final channel = getIt<AppInstaller>().channel;
@@ -48,7 +49,18 @@ void showUpdateToast(BuildContext context, AppUpdate update) {
   );
 }
 
+/// The update being installed. A second one would download into the same
+/// place while the first swaps it in, so it is refused until this ends.
+Future<void>? _installing;
+
+void _alreadyUpdating(BuildContext context, AppUpdate update) => showNotice(
+  context,
+  'SimUtil is already updating',
+  subtitle: 'To ${update.version}; it restarts when done',
+);
+
 Future<void> _install(BuildContext context, AppUpdate update) async {
+  if (_installing != null) return _alreadyUpdating(context, update);
   final progress = ValueNotifier(const UpdateProgress('Starting…'));
   const height = 72.0;
   final toasts = ToastProvider.of(context);
@@ -70,12 +82,14 @@ Future<void> _install(BuildContext context, AppUpdate update) async {
       ),
     ),
   );
+  final run = getIt<AppInstaller>().install(
+    update,
+    onProgress: (p) => progress.value = p,
+  );
+  _installing = run;
   try {
     // Quits the app on success.
-    await getIt<AppInstaller>().install(
-      update,
-      onProgress: (p) => progress.value = p,
-    );
+    await run;
   } catch (e) {
     toasts.hide(toast);
     if (!context.mounted) return;
@@ -86,5 +100,7 @@ Future<void> _install(BuildContext context, AppUpdate update) async {
       tone: NoticeTone.error,
     );
     getIt<SavedRecordings>().open(update.url);
+  } finally {
+    _installing = null;
   }
 }
