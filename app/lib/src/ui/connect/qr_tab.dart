@@ -8,9 +8,14 @@ import 'package:simutil_app/src/ui/design/design.dart';
 
 /// QR pairing: shows a fresh code and waits for the phone to scan it.
 class QrTab extends StatefulWidget {
-  const QrTab({super.key, required this.onConnected});
+  const QrTab({super.key, required this.onConnected, this.onBusy});
 
   final ValueChanged<String> onConnected;
+
+  /// Called with true while the scanned phone pairs and with false when
+  /// it failed: the dialog keeps this tab open until then, or its result
+  /// would be lost.
+  final ValueChanged<bool>? onBusy;
 
   @override
   State<QrTab> createState() => _QrTabState();
@@ -37,17 +42,25 @@ class _QrTabState extends State<QrTab> {
           onFound: () {
             if (mounted && identical(session, _session)) {
               setState(() => _busy = 'Pairing…');
+              widget.onBusy?.call(true);
             }
           },
         )
-        .then((result) {
-          if (!mounted || !identical(session, _session)) return;
-          if (result.success) return widget.onConnected(result.message);
-          setState(() {
-            _busy = null;
-            _error = result.message;
-          });
-        });
+        .then(
+          (result) => _finish(session, result),
+          onError: (Object e) =>
+              _finish(session, AdbConnectResult(success: false, message: '$e')),
+        );
+  }
+
+  void _finish(QrPairingSession session, AdbConnectResult result) {
+    if (!mounted || !identical(session, _session)) return;
+    if (result.success) return widget.onConnected(result.message);
+    widget.onBusy?.call(false);
+    setState(() {
+      _busy = null;
+      _error = result.message;
+    });
   }
 
   @override

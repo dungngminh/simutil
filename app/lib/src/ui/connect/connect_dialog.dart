@@ -51,6 +51,13 @@ class ConnectDeviceDialog extends StatefulWidget {
 class _ConnectDeviceDialogState extends State<ConnectDeviceDialog> {
   var _method = _Method.qr;
 
+  /// The open tab pairs or connects; switching would drop its result.
+  var _locked = false;
+
+  void _onBusy(bool busy) {
+    if (mounted) setState(() => _locked = busy);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = SimuTokens.of(context);
@@ -79,15 +86,26 @@ class _ConnectDeviceDialogState extends State<ConnectDeviceDialog> {
                       label: method.label,
                       icon: method.icon,
                       primary: method == _method,
-                      onPressed: () => setState(() => _method = method),
+                      onPressed: _locked && method != _method
+                          ? null
+                          : () => setState(() => _method = method),
                     ),
                 ],
               ),
               const SizedBox(height: 16),
               switch (_method) {
-                _Method.qr => QrTab(onConnected: widget.onConnected),
-                _Method.code => PairingCodeTab(onConnected: widget.onConnected),
-                _Method.ip => IpTab(onConnected: widget.onConnected),
+                _Method.qr => QrTab(
+                  onConnected: widget.onConnected,
+                  onBusy: _onBusy,
+                ),
+                _Method.code => PairingCodeTab(
+                  onConnected: widget.onConnected,
+                  onBusy: _onBusy,
+                ),
+                _Method.ip => IpTab(
+                  onConnected: widget.onConnected,
+                  onBusy: _onBusy,
+                ),
               },
             ],
           ),

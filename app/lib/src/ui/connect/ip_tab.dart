@@ -11,9 +11,14 @@ import 'package:simutil_core/simutil_core.dart';
 
 /// `adb connect` to an address, or switch a USB-connected device to Wi-Fi.
 class IpTab extends StatefulWidget {
-  const IpTab({super.key, required this.onConnected});
+  const IpTab({super.key, required this.onConnected, this.onBusy});
 
   final ValueChanged<String> onConnected;
+
+  /// Called with true while a pairing or connect runs and with false when
+  /// it failed: the dialog keeps this tab open until then, or its result
+  /// would be lost.
+  final ValueChanged<bool>? onBusy;
 
   @override
   State<IpTab> createState() => _IpTabState();
@@ -42,9 +47,16 @@ class _IpTabState extends State<IpTab> {
       _busy = busy;
       _error = null;
     });
-    final result = await job();
+    widget.onBusy?.call(true);
+    AdbConnectResult result;
+    try {
+      result = await job();
+    } catch (e) {
+      result = AdbConnectResult(success: false, message: '$e');
+    }
     if (!mounted) return;
     if (result.success) return widget.onConnected(result.message);
+    widget.onBusy?.call(false);
     setState(() {
       _busy = null;
       _error = result.message;
