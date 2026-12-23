@@ -101,5 +101,15 @@ void main() {
     expect(find.text('wrong code'), findsOneWidget);
     expect(tab('QR code').onPressed, isNotNull);
     expect(tab('IP address').onPressed, isNotNull);
+
+    // So does a pairing that throws.
+    await tester.tap(find.text('Pair'));
+    await tester.pump();
+    expect(tab('QR code').onPressed, isNull);
+    adb.pairing!.completeError(StateError('adb vanished'));
+    await tester.pump();
+    expect(find.textContaining('adb vanished'), findsOneWidget);
+    expect(tab('QR code').onPressed, isNotNull);
+    expect(tab('IP address').onPressed, isNotNull);
   });
 }

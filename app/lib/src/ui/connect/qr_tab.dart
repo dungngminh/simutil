@@ -46,15 +46,21 @@ class _QrTabState extends State<QrTab> {
             }
           },
         )
-        .then((result) {
-          if (!mounted || !identical(session, _session)) return;
-          if (result.success) return widget.onConnected(result.message);
-          widget.onBusy?.call(false);
-          setState(() {
-            _busy = null;
-            _error = result.message;
-          });
-        });
+        .then(
+          (result) => _finish(session, result),
+          onError: (Object e) =>
+              _finish(session, AdbConnectResult(success: false, message: '$e')),
+        );
+  }
+
+  void _finish(QrPairingSession session, AdbConnectResult result) {
+    if (!mounted || !identical(session, _session)) return;
+    if (result.success) return widget.onConnected(result.message);
+    widget.onBusy?.call(false);
+    setState(() {
+      _busy = null;
+      _error = result.message;
+    });
   }
 
   @override

@@ -48,7 +48,12 @@ class _IpTabState extends State<IpTab> {
       _error = null;
     });
     widget.onBusy?.call(true);
-    final result = await job();
+    AdbConnectResult result;
+    try {
+      result = await job();
+    } catch (e) {
+      result = AdbConnectResult(success: false, message: '$e');
+    }
     if (!mounted) return;
     if (result.success) return widget.onConnected(result.message);
     widget.onBusy?.call(false);

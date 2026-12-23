@@ -68,10 +68,12 @@ class _PairingCodeTabState extends State<PairingCodeTab> {
       _error = null;
     });
     widget.onBusy?.call(true);
-    final result = await getIt<AdbWirelessPairing>().pairAndConnect(
-      target,
-      code,
-    );
+    AdbConnectResult result;
+    try {
+      result = await getIt<AdbWirelessPairing>().pairAndConnect(target, code);
+    } catch (e) {
+      result = AdbConnectResult(success: false, message: '$e');
+    }
     if (!mounted) return;
     if (result.success) return widget.onConnected(result.message);
     widget.onBusy?.call(false);
