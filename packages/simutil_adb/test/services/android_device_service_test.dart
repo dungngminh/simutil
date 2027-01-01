@@ -304,6 +304,37 @@ void main() {
       expect(devices.single.state, DeviceState.booted);
     });
 
+	test('detects wireless ADB devices using mDNS/TLS serials', () async {
+	  const wirelessSerial =
+		  'adb-TESTDEVICE123-ABCDEF._adb-tls-connect._tcp';
+
+	  final exec = FakeCommandExec((command, args) {
+		if (command == adbPath && args.join(' ') == 'devices -l') {
+		  return FakeCommandExec.ok(
+			'List of devices attached\n'
+			'USBDEVICE123 device product:test model:USB_Phone device:test\n'
+			'$wirelessSerial device product:test model:Wireless_Phone device:test\n'
+			'emulator-5616 device product:sdk model:Android_Emulator device:emu\n',
+		  );
+		}
+		return null;
+	  });
+
+	  final devices = await service(exec).getPhysicalDevices();
+
+	  expect(devices, hasLength(2));
+
+	  expect(devices[0].id, 'USBDEVICE123');
+	  expect(devices[0].name, 'USB Phone');
+	  expect(devices[0].type, DeviceType.physical);
+	  expect(devices[0].state, DeviceState.booted);
+
+	  expect(devices[1].id, wirelessSerial);
+	  expect(devices[1].name, 'Wireless Phone');
+	  expect(devices[1].type, DeviceType.physical);
+	  expect(devices[1].state, DeviceState.booted);
+	});
+
     test('maps non-ready adb states to booting', () async {
       final exec = FakeCommandExec((command, args) {
         if (command == adbPath && args.join(' ') == 'devices -l') {

@@ -599,7 +599,6 @@ class AndroidDeviceService implements DeviceService {
           .where((l) => l != 'List of devices attached')
           .where((l) => !l.startsWith('*'))
           .where((l) => !l.startsWith('daemon'))
-          .where((l) => !l.startsWith('adb-'))
           .where((l) => !l.startsWith('emulator-'))
           .where((l) {
             final parts = l.split(RegExp(r'\s+'));
