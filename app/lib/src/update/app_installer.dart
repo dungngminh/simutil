@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -53,6 +54,11 @@ UpdateChannel detectUpdateChannel({
     _ => UpdateChannel.manual,
   };
 }
+
+/// The release's installer for the architecture the app was built for ([abi]).
+String windowsSetupFor(Abi abi) => abi == Abi.windowsArm64
+    ? 'SimUtil-windows-arm64-setup.exe'
+    : 'SimUtil-windows-x64-setup.exe';
 
 /// The SHA-256 of [file] listed in a release's `checksums.txt` ([body]).
 String? checksumFor(String body, String file) {
@@ -194,7 +200,7 @@ final class _AppInstaller implements AppInstaller {
 
   Future<void> _runInstaller(AppUpdate update) async {
     final dir = await Directory.systemTemp.createTemp('simutil-update');
-    final setup = await _download(update, 'SimUtil-windows-x64-setup.exe', dir);
+    final setup = await _download(update, windowsSetupFor(Abi.current()), dir);
     String quote(String s) => "'${s.replaceAll("'", "''")}'";
     // The installer replaces files only once this process is gone.
     await Process.start('powershell', [

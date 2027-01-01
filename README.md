@@ -88,7 +88,8 @@ brew install --cask simutil-desktop
 
 Or download `SimUtil-macos.dmg` and drag SimUtil into Applications.
 
-**Windows**: run `SimUtil-windows-x64-setup.exe` from the
+**Windows**: run `SimUtil-windows-x64-setup.exe` (or
+`SimUtil-windows-arm64-setup.exe` on an Arm PC) from the
 [latest desktop release](https://github.com/dungngminh/simutil/releases?q=app-v).
 The installer offers to install Android platform-tools and FFmpeg.
 

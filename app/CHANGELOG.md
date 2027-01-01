@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Installer for Windows PCs with an Arm processor. To switch from the x64 app,
+  run it once; updates then stay on Arm64.
+
 ## [0.8.0] - 2026-12-18
 
 ### Added

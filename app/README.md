@@ -88,8 +88,9 @@ releases on
 - macOS: `SimUtil-macos.dmg` (Apple Silicon + Intel), drag SimUtil onto
   Applications. Unsigned builds: run `xattr -dr com.apple.quarantine
   /Applications/SimUtil.app` once if macOS says the app is damaged.
-- Windows: `SimUtil-windows-x64-setup.exe`, a per-user install (no admin);
-  it offers to install adb and FFmpeg with winget.
+- Windows: `SimUtil-windows-x64-setup.exe`, or
+  `SimUtil-windows-arm64-setup.exe` on an Arm PC, a per-user install (no
+  admin); it offers to install adb and FFmpeg with winget.
 - Linux: `SimUtil-linux-x86_64.AppImage`; `chmod +x` and run it. Needs
   `libfuse2` (or pass `--appimage-extract-and-run`). Packaged as an AppImage
   rather than Flatpak / Snap because their sandboxes block the host `adb`

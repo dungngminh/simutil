@@ -2,6 +2,7 @@
 ; Build: flutter build windows --release, then from the repository root:
 ;   iscc /DAppVersion=0.3.0 app\packaging\windows\simutil.iss
 ; Output: app\build\installer\SimUtil-windows-x64-setup.exe
+; For an Arm64 build, add /DArch=arm64.
 
 #define AppName "SimUtil"
 #define AppExe "simutil_app.exe"
@@ -9,6 +10,10 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
+#ifndef Arch
+  #define Arch "x64"
+#endif
+#define ArchAllowed Arch == "arm64" ? "arm64" : "x64compatible"
 
 [Setup]
 ; Never change AppId: upgrades and winget match installs by it.
@@ -24,10 +29,10 @@ DefaultDirName={autopf}\{#AppName}
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 DisableProgramGroupPage=yes
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed={#ArchAllowed}
+ArchitecturesInstallIn64BitMode={#ArchAllowed}
 OutputDir=..\..\build\installer
-OutputBaseFilename=SimUtil-windows-x64-setup
+OutputBaseFilename=SimUtil-windows-{#Arch}-setup
 SetupIconFile=..\..\windows\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 WizardStyle=modern
@@ -41,7 +46,7 @@ Name: "tools"; Description: "Install adb (Android platform-tools) and FFmpeg wit
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "..\..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\build\windows\{#Arch}\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
