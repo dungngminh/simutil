@@ -146,6 +146,53 @@ jobs:
           name: app-windows
           path: app/build/installer/SimUtil-windows-x64-setup.exe
 
+  windows-arm64:
+    name: Windows Arm64 (installer)
+    needs: version
+    runs-on: windows-11-arm
+    # The release goes on without the Arm64 installer if this job fails or is
+    # cancelled (see `if:` of the release job).
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: ./.github/actions/setup-dart
+        timeout-minutes: 20
+        with:
+          run-codegen: 'false'
+
+      - name: Build app
+        working-directory: app
+        timeout-minutes: 30
+        run: flutter build windows --release
+
+      - name: Bundle MSVC runtime
+        shell: pwsh
+        run: |
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll') {
+            Copy-Item "C:\Windows\System32\$dll" app\build\windows\arm64\runner\Release\
+          }
+
+      - name: Build installer
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=${{ needs.version.outputs.version }} /DArch=arm64 app\packaging\windows\simutil.iss
+
+      - name: Verify silent install
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          Start-Process app\build\installer\SimUtil-windows-arm64-setup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs\SimUtil\simutil_app.exe'
+          if (-not (Test-Path $exe)) { throw "not installed: $exe" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-windows-arm64
+          path: app/build/installer/SimUtil-windows-arm64-setup.exe
+
   linux:
     name: Linux (AppImage)
     needs: version
@@ -223,8 +270,11 @@ jobs:
 
   release:
     name: Draft GitHub Release
-    if: github.ref_type == 'tag'
-    needs: [version, macos, windows, linux]
+    if: >-
+      ${{ !cancelled() && github.ref_type == 'tag'
+      && needs.version.result == 'success' && needs.macos.result == 'success'
+      && needs.windows.result == 'success' && needs.linux.result == 'success' }}
+    needs: [version, macos, windows, windows-arm64, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write

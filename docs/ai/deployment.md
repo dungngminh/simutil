@@ -192,7 +192,7 @@ ignore it.
 
 - [release-app.yaml](../../.github/workflows/release-app.yaml): on an
   `app-v*` tag, fails if the tag differs from `app/pubspec.yaml`, builds the
-  three installers, smoke-tests each, and drafts a GitHub Release named
+  four installers, smoke-tests each, and drafts a GitHub Release named
   `SimUtil Desktop X.Y.Z` whose body is that version's section of
   [app/CHANGELOG.md](../../app/CHANGELOG.md). `workflow_dispatch` builds the
   installers as workflow artifacts without releasing.
@@ -206,6 +206,7 @@ ignore it.
 | -------------- | -------------------------------- | --------- |
 | `macos-15`     | `SimUtil-macos.dmg` (universal)  | `dmgbuild` with [dmg-settings.py](../../app/packaging/macos/dmg-settings.py); background from `dmg-background.svg` |
 | `windows-latest` | `SimUtil-windows-x64-setup.exe` | Inno Setup, [simutil.iss](../../app/packaging/windows/simutil.iss); bundles the MSVC runtime DLLs |
+| `windows-11-arm` | `SimUtil-windows-arm64-setup.exe` | As above, built with a Flutter clone (no Arm64 SDK download). A failure doesn't stop the release |
 | `ubuntu-22.04` | `SimUtil-linux-x86_64.AppImage`  | linuxdeploy + gtk plugin; built on 22.04 for glibc reach, bundles ffmpeg libs |
 
 Prerequisites come with each channel: the cask `depends_on`

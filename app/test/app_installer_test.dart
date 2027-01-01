@@ -1,3 +1,5 @@
+import 'dart:ffi' show Abi;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:simutil_app/src/update/app_installer.dart';
 
@@ -51,6 +53,14 @@ void main() {
     expect(
       _detect('macos', bundleExe, releaseBuild: false),
       UpdateChannel.manual,
+    );
+  });
+
+  test('Windows: each build updates to its own installer', () {
+    expect(windowsSetupFor(Abi.windowsX64), 'SimUtil-windows-x64-setup.exe');
+    expect(
+      windowsSetupFor(Abi.windowsArm64),
+      'SimUtil-windows-arm64-setup.exe',
     );
   });
 
